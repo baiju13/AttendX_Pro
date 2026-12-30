@@ -7,6 +7,7 @@ import org.springframework.http.HttpStatus;
 import org.springframework.web.bind.annotation.*;
 
 import java.util.List;
+import java.util.UUID;
 
 @RestController
 @RequestMapping("/api/admin")
@@ -34,6 +35,11 @@ public class AdminAcademicController {
         return academicService.listTeachers();
     }
 
+    @GetMapping("/students")
+    public List<StudentResponse> listStudents() {
+        return academicService.listStudents();
+    }
+
     @PostMapping("/classes")
     @ResponseStatus(HttpStatus.CREATED)
     public ClassResponse createClass(@Valid @RequestBody CreateClassRequest request) {
@@ -43,5 +49,16 @@ public class AdminAcademicController {
     @GetMapping("/classes")
     public List<ClassResponse> listClasses() {
         return academicService.listClasses();
+    }
+
+    @PostMapping("/enrollments")
+    @ResponseStatus(HttpStatus.CREATED)
+    public EnrollmentResponse enrollStudent(@Valid @RequestBody EnrollStudentRequest request) {
+        return academicService.enrollStudent(request);
+    }
+
+    @GetMapping("/classes/{classId}/enrollments")
+    public List<EnrollmentResponse> listEnrollments(@PathVariable UUID classId) {
+        return academicService.listEnrollmentsForClass(classId);
     }
 }
