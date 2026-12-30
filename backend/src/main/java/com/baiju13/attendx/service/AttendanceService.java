@@ -195,6 +195,27 @@ public class AttendanceService {
                         new AttendanceRecord(session, student, request.status(), AttendanceSource.MANUAL)));
         return toRecordResponse(record);
     }
+    @Transactional(readOnly = true)
+    public List<RosterEntryResponse> getRoster(UUID teacherUserId, UUID classId) {
+        Teacher teacher = getTeacher(teacherUserId);
+        getOwnedClass(teacher, classId);
+        long total = sessionRepository.countByAcademicClassId(classId);
+        return enrollmentRepository.findByAcademicClassId(classId).stream()
+                .map(enrollment -> {
+                    Student student = enrollment.getStudent();
+                    long present = recordRepository.countByStudentIdAndSessionAcademicClassIdAndStatus(
+                            student.getId(), classId, AttendanceStatus.PRESENT);
+                    long late = recordRepository.countByStudentIdAndSessionAcademicClassIdAndStatus(
+                            student.getId(), classId, AttendanceStatus.LATE);
+                    long absent = Math.max(0, total - present - late);
+                    double percentage = total == 0 ? 0.0
+                            : Math.round((present + late) * 10000.0 / total) / 100.0;
+                    return new RosterEntryResponse(student.getId(), student.getFullName(),
+                            student.getRollNumber(), present, late, absent, percentage);
+                })
+                .sorted(java.util.Comparator.comparingDouble(RosterEntryResponse::percentage))
+                .toList();
+    }
     private double haversineMeters(double lat1, double lon1, double lat2, double lon2) {
         double earthRadius = 6371000.0;
         double dLat = Math.toRadians(lat2 - lat1);
@@ -242,6 +263,7 @@ public class AttendanceService {
                 r.getStatus().name(), r.getSource().name(), r.getMarkedAt());
     }
 }
+
 
 
 

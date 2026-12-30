@@ -3,6 +3,7 @@ package com.baiju13.attendx.controller;
 import com.baiju13.attendx.dto.AttendanceRecordResponse;
 import com.baiju13.attendx.dto.ClassResponse;
 import com.baiju13.attendx.dto.ManualMarkRequest;
+import com.baiju13.attendx.dto.RosterEntryResponse;
 import com.baiju13.attendx.dto.QrTokenResponse;
 import com.baiju13.attendx.dto.SessionResponse;
 import com.baiju13.attendx.dto.StartSessionRequest;
@@ -67,10 +68,16 @@ public class TeacherController {
         return attendanceService.manualMark(userId(authentication), sessionId, request);
     }
 
+    @GetMapping("/classes/{classId}/roster")
+    public List<RosterEntryResponse> roster(Authentication authentication, @PathVariable UUID classId) {
+        return attendanceService.getRoster(userId(authentication), classId);
+    }
+
     private UUID userId(Authentication authentication) {
         return (UUID) authentication.getPrincipal();
     }
 }
+
 
 
 
