@@ -1,25 +1,41 @@
 # AttendX Pro
 
-Offline-first smart attendance system for educational institutions.
+Smart attendance system for educational institutions, built to prevent proxy attendance.
 
 ## Problem
 
-Manual attendance is slow and proxy attendance is common. AttendX Pro lets a teacher start a session, shows a rotating QR code, and lets students mark attendance only after server-side verification of the QR token, location enrollment, and device.
+Manual attendance is slow and proxy attendance is common. AttendX Pro lets a teacher start a session and display a rotating QR code. Students mark attendance only after server-side verification of the QR token, enrollment, and GPS location.
 
 ## Components
 
-- `android/` - Kotlin, Jetpack Compose app for students and teachers
-- `backend/` - Spring Boot REST API, PostgreSQL, JWT authentication
-- `frontend/` - React admin dashboard
+- `backend/` - Spring Boot REST API with PostgreSQL and JWT authentication (implemented)
+- `android/` - Kotlin, Jetpack Compose app for students and teachers (planned)
+- `frontend/` - React admin dashboard (planned)
 - `docs/` - Architecture and design documents
 
 ## Key design decisions
 
-- The backend is the source of truth. The app never decides whether attendance counts.
-- QR tokens are signed, short-lived, and single-use per student.
-- Location and device checks are layered, because no single check prevents proxy attendance.
-- Viewing data works offline. Marking attendance requires a connection, because it needs live server verification.
+- The backend is the source of truth. The client never decides whether attendance counts.
+- QR tokens are signed JWTs with a 30 second lifetime and a single-use nonce per student, so screenshots expire before they can be shared.
+- Location is verified server-side with a haversine distance check against the session radius.
+- Identity always comes from the access token, never from client-supplied ids. Teachers and students can only access their own classes.
+- Passwords are hashed with BCrypt. Refresh tokens are random, stored hashed, rotated on every use, and revocable on logout.
+- Database schema is managed with Flyway migrations. Hibernate runs in validate mode and never modifies the schema.
 
-## Status
+## Tech stack
 
-Under development. Milestone 2 of 25.
+- Java 21, Spring Boot 4, Spring Security, Spring Data JPA
+- PostgreSQL, Flyway
+- JWT access tokens (30 minutes) plus rotating refresh tokens (7 days)
+- JUnit 5 tests: unit tests for token services, integration tests for auth
+
+## Backend setup
+
+Requirements: Java 21 and PostgreSQL.
+
+Create the database and application user:
+
+```sql
+CREATE DATABASE attendx_pro;
+CREATE USER attendx_app WITH PASSWORD 'choose_a_password';
+GRANT ALL PRIVILEGES ON DATABASE attendx_pro TO attendx_app;

@@ -20,7 +20,7 @@ public class QrTokenService {
     private final SecretKey key;
 
     public QrTokenService(@Value("${JWT_SECRET}") String secret) {
-        this.key = Keys.hmacShaKeyFor(Decoders.BASE64.decode(secret));
+        this.key = Keys.hmacShaKeyFor(Decoders.BASE64URL.decode(secret.replace('+', '-').replace('/', '_').replace("=", "")));
     }
 
     public record QrToken(String token, Instant expiresAt) {
@@ -52,3 +52,4 @@ public class QrTokenService {
         return claims;
     }
 }
+

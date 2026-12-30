@@ -20,7 +20,7 @@ public class JwtService {
 
     public JwtService(@Value("${JWT_SECRET}") String secret,
                       @Value("${JWT_EXPIRATION_MS:1800000}") long expirationMs) {
-        this.key = Keys.hmacShaKeyFor(Decoders.BASE64.decode(secret));
+        this.key = Keys.hmacShaKeyFor(Decoders.BASE64URL.decode(secret.replace('+', '-').replace('/', '_').replace("=", "")));
         this.expirationMs = expirationMs;
     }
 
@@ -49,3 +49,4 @@ public class JwtService {
         return UUID.fromString(parseClaims(token).getSubject());
     }
 }
+
