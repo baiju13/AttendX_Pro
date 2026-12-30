@@ -8,6 +8,7 @@ import com.baiju13.attendx.dto.LoginRequest;
 import com.baiju13.attendx.dto.RegisterRequest;
 import com.baiju13.attendx.repository.StudentRepository;
 import com.baiju13.attendx.repository.UserRepository;
+import com.baiju13.attendx.security.JwtService;
 import org.springframework.http.HttpStatus;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
@@ -20,13 +21,16 @@ public class AuthService {
     private final UserRepository userRepository;
     private final StudentRepository studentRepository;
     private final PasswordEncoder passwordEncoder;
+    private final JwtService jwtService;
 
     public AuthService(UserRepository userRepository,
                        StudentRepository studentRepository,
-                       PasswordEncoder passwordEncoder) {
+                       PasswordEncoder passwordEncoder,
+                       JwtService jwtService) {
         this.userRepository = userRepository;
         this.studentRepository = studentRepository;
         this.passwordEncoder = passwordEncoder;
+        this.jwtService = jwtService;
     }
 
     @Transactional
@@ -42,7 +46,7 @@ public class AuthService {
         userRepository.save(user);
         Student student = new Student(user, request.rollNumber(), request.fullName());
         studentRepository.save(student);
-        return new AuthResponse(user.getId(), user.getEmail(), user.getRole());
+        return new AuthResponse(user.getId(), user.getEmail(), user.getRole(), jwtService.generateToken(user));
     }
 
     public AuthResponse login(LoginRequest request) {
@@ -52,6 +56,7 @@ public class AuthService {
         if (!user.isActive() || !passwordEncoder.matches(request.password(), user.getPasswordHash())) {
             throw new ResponseStatusException(HttpStatus.UNAUTHORIZED, "Invalid email or password");
         }
-        return new AuthResponse(user.getId(), user.getEmail(), user.getRole());
+        return new AuthResponse(user.getId(), user.getEmail(), user.getRole(), jwtService.generateToken(user));
     }
 }
+
