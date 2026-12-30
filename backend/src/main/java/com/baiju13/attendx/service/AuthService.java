@@ -5,6 +5,7 @@ import com.baiju13.attendx.domain.Student;
 import com.baiju13.attendx.domain.User;
 import com.baiju13.attendx.dto.AuthResponse;
 import com.baiju13.attendx.dto.LoginRequest;
+import com.baiju13.attendx.dto.RefreshRequest;
 import com.baiju13.attendx.dto.RegisterRequest;
 import com.baiju13.attendx.repository.StudentRepository;
 import com.baiju13.attendx.repository.UserRepository;
@@ -22,15 +23,18 @@ public class AuthService {
     private final StudentRepository studentRepository;
     private final PasswordEncoder passwordEncoder;
     private final JwtService jwtService;
+    private final RefreshTokenService refreshTokenService;
 
     public AuthService(UserRepository userRepository,
                        StudentRepository studentRepository,
                        PasswordEncoder passwordEncoder,
-                       JwtService jwtService) {
+                       JwtService jwtService,
+                       RefreshTokenService refreshTokenService) {
         this.userRepository = userRepository;
         this.studentRepository = studentRepository;
         this.passwordEncoder = passwordEncoder;
         this.jwtService = jwtService;
+        this.refreshTokenService = refreshTokenService;
     }
 
     @Transactional
@@ -46,7 +50,7 @@ public class AuthService {
         userRepository.save(user);
         Student student = new Student(user, request.rollNumber(), request.fullName());
         studentRepository.save(student);
-        return new AuthResponse(user.getId(), user.getEmail(), user.getRole(), jwtService.generateToken(user));
+        return new AuthResponse(user.getId(), user.getEmail(), user.getRole(), jwtService.generateToken(user), refreshTokenService.issue(user));
     }
 
     public AuthResponse login(LoginRequest request) {
@@ -56,7 +60,21 @@ public class AuthService {
         if (!user.isActive() || !passwordEncoder.matches(request.password(), user.getPasswordHash())) {
             throw new ResponseStatusException(HttpStatus.UNAUTHORIZED, "Invalid email or password");
         }
-        return new AuthResponse(user.getId(), user.getEmail(), user.getRole(), jwtService.generateToken(user));
+        return new AuthResponse(user.getId(), user.getEmail(), user.getRole(), jwtService.generateToken(user), refreshTokenService.issue(user));
+    }
+
+    @Transactional
+    public AuthResponse refresh(RefreshRequest request) {
+        User user = refreshTokenService.rotate(request.refreshToken());
+        if (!user.isActive()) {
+            throw new ResponseStatusException(HttpStatus.UNAUTHORIZED, "Account is inactive");
+        }
+        return new AuthResponse(user.getId(), user.getEmail(), user.getRole(),
+                jwtService.generateToken(user), refreshTokenService.issue(user));
+    }
+
+    public void logout(RefreshRequest request) {
+        refreshTokenService.revoke(request.refreshToken());
     }
 }
 
