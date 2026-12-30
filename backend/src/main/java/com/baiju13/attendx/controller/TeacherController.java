@@ -1,11 +1,14 @@
 package com.baiju13.attendx.controller;
 
 import com.baiju13.attendx.dto.ClassResponse;
+import com.baiju13.attendx.dto.SessionResponse;
+import com.baiju13.attendx.dto.StartSessionRequest;
 import com.baiju13.attendx.service.AcademicService;
+import com.baiju13.attendx.service.AttendanceService;
+import jakarta.validation.Valid;
+import org.springframework.http.HttpStatus;
 import org.springframework.security.core.Authentication;
-import org.springframework.web.bind.annotation.GetMapping;
-import org.springframework.web.bind.annotation.RequestMapping;
-import org.springframework.web.bind.annotation.RestController;
+import org.springframework.web.bind.annotation.*;
 
 import java.util.List;
 import java.util.UUID;
@@ -15,14 +18,37 @@ import java.util.UUID;
 public class TeacherController {
 
     private final AcademicService academicService;
+    private final AttendanceService attendanceService;
 
-    public TeacherController(AcademicService academicService) {
+    public TeacherController(AcademicService academicService, AttendanceService attendanceService) {
         this.academicService = academicService;
+        this.attendanceService = attendanceService;
     }
 
     @GetMapping("/classes")
     public List<ClassResponse> myClasses(Authentication authentication) {
-        UUID userId = (UUID) authentication.getPrincipal();
-        return academicService.listClassesForTeacher(userId);
+        return academicService.listClassesForTeacher(userId(authentication));
+    }
+
+    @PostMapping("/classes/{classId}/sessions")
+    @ResponseStatus(HttpStatus.CREATED)
+    public SessionResponse startSession(Authentication authentication,
+                                        @PathVariable UUID classId,
+                                        @Valid @RequestBody StartSessionRequest request) {
+        return attendanceService.startSession(userId(authentication), classId, request);
+    }
+
+    @PostMapping("/sessions/{sessionId}/end")
+    public SessionResponse endSession(Authentication authentication, @PathVariable UUID sessionId) {
+        return attendanceService.endSession(userId(authentication), sessionId);
+    }
+
+    @GetMapping("/classes/{classId}/sessions")
+    public List<SessionResponse> listSessions(Authentication authentication, @PathVariable UUID classId) {
+        return attendanceService.listSessionsForClass(userId(authentication), classId);
+    }
+
+    private UUID userId(Authentication authentication) {
+        return (UUID) authentication.getPrincipal();
     }
 }
