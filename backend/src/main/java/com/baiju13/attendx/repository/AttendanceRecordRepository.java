@@ -1,0 +1,15 @@
+package com.baiju13.attendx.repository;
+
+import com.baiju13.attendx.domain.AttendanceRecord;
+import com.baiju13.attendx.domain.AttendanceStatus;
+import org.springframework.data.jpa.repository.JpaRepository;
+
+import java.util.List;
+import java.util.UUID;
+
+public interface AttendanceRecordRepository extends JpaRepository<AttendanceRecord, UUID> {
+    boolean existsBySessionIdAndStudentId(UUID sessionId, UUID studentId);
+    List<AttendanceRecord> findBySessionId(UUID sessionId);
+    List<AttendanceRecord> findByStudentIdOrderByMarkedAtDesc(UUID studentId);
+    long countByStudentIdAndStatus(UUID studentId, AttendanceStatus status);
+}
