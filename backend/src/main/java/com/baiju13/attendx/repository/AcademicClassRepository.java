@@ -8,4 +8,6 @@ import java.util.UUID;
 
 public interface AcademicClassRepository extends JpaRepository<AcademicClass, UUID> {
     List<AcademicClass> findByTeacherId(UUID teacherId);
+    boolean existsBySubjectIdAndTeacherIdAndSectionAndSemester(UUID subjectId, UUID teacherId, String section, int semester);
 }
+
