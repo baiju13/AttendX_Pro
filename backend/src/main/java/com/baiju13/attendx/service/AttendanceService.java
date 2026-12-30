@@ -1,34 +1,50 @@
 package com.baiju13.attendx.service;
 
-import com.baiju13.attendx.domain.AcademicClass;
-import com.baiju13.attendx.domain.AttendanceSession;
-import com.baiju13.attendx.domain.Teacher;
-import com.baiju13.attendx.dto.SessionResponse;
-import com.baiju13.attendx.dto.StartSessionRequest;
-import com.baiju13.attendx.repository.AcademicClassRepository;
-import com.baiju13.attendx.repository.AttendanceSessionRepository;
-import com.baiju13.attendx.repository.TeacherRepository;
+import com.baiju13.attendx.domain.*;
+import com.baiju13.attendx.dto.*;
+import com.baiju13.attendx.repository.*;
+import com.baiju13.attendx.security.QrTokenService;
+import io.jsonwebtoken.Claims;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.server.ResponseStatusException;
 
+import java.time.Duration;
+import java.time.Instant;
 import java.util.List;
 import java.util.UUID;
 
 @Service
 public class AttendanceService {
 
+    private static final long LATE_AFTER_MINUTES = 10;
+
     private final TeacherRepository teacherRepository;
+    private final StudentRepository studentRepository;
     private final AcademicClassRepository classRepository;
+    private final EnrollmentRepository enrollmentRepository;
     private final AttendanceSessionRepository sessionRepository;
+    private final AttendanceRecordRepository recordRepository;
+    private final UsedQrNonceRepository nonceRepository;
+    private final QrTokenService qrTokenService;
 
     public AttendanceService(TeacherRepository teacherRepository,
+                             StudentRepository studentRepository,
                              AcademicClassRepository classRepository,
-                             AttendanceSessionRepository sessionRepository) {
+                             EnrollmentRepository enrollmentRepository,
+                             AttendanceSessionRepository sessionRepository,
+                             AttendanceRecordRepository recordRepository,
+                             UsedQrNonceRepository nonceRepository,
+                             QrTokenService qrTokenService) {
         this.teacherRepository = teacherRepository;
+        this.studentRepository = studentRepository;
         this.classRepository = classRepository;
+        this.enrollmentRepository = enrollmentRepository;
         this.sessionRepository = sessionRepository;
+        this.recordRepository = recordRepository;
+        this.nonceRepository = nonceRepository;
+        this.qrTokenService = qrTokenService;
     }
 
     @Transactional
@@ -47,11 +63,7 @@ public class AttendanceService {
     @Transactional
     public SessionResponse endSession(UUID teacherUserId, UUID sessionId) {
         Teacher teacher = getTeacher(teacherUserId);
-        AttendanceSession session = sessionRepository.findById(sessionId)
-                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Session not found"));
-        if (!session.getAcademicClass().getTeacher().getId().equals(teacher.getId())) {
-            throw new ResponseStatusException(HttpStatus.FORBIDDEN, "You do not own this session");
-        }
+        AttendanceSession session = getOwnedSession(teacher, sessionId);
         if (!session.isActive()) {
             throw new ResponseStatusException(HttpStatus.CONFLICT, "Session already ended");
         }
@@ -68,6 +80,72 @@ public class AttendanceService {
                 .toList();
     }
 
+    @Transactional(readOnly = true)
+    public QrTokenResponse generateQrToken(UUID teacherUserId, UUID sessionId) {
+        Teacher teacher = getTeacher(teacherUserId);
+        AttendanceSession session = getOwnedSession(teacher, sessionId);
+        if (!session.isActive()) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT, "Session has ended");
+        }
+        QrTokenService.QrToken qr = qrTokenService.generate(session.getId());
+        return new QrTokenResponse(session.getId(), qr.token(), qr.expiresAt());
+    }
+
+    @Transactional
+    public AttendanceRecordResponse markAttendance(UUID studentUserId, MarkAttendanceRequest request) {
+        Student student = studentRepository.findByUserId(studentUserId)
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Student profile not found"));
+
+        Claims claims;
+        try {
+            claims = qrTokenService.parse(request.qrToken());
+        } catch (Exception ex) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Invalid or expired QR code");
+        }
+        UUID sessionId = UUID.fromString(claims.getSubject());
+        String nonce = claims.get("nonce", String.class);
+
+        AttendanceSession session = sessionRepository.findById(sessionId)
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Session not found"));
+        if (!session.isActive()) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT, "Session has ended");
+        }
+        UUID classId = session.getAcademicClass().getId();
+        if (!enrollmentRepository.existsByAcademicClassIdAndStudentId(classId, student.getId())) {
+            throw new ResponseStatusException(HttpStatus.FORBIDDEN, "You are not enrolled in this class");
+        }
+        double distance = haversineMeters(session.getLatitude(), session.getLongitude(),
+                request.latitude(), request.longitude());
+        if (distance > session.getRadiusM()) {
+            throw new ResponseStatusException(HttpStatus.FORBIDDEN,
+                    "You are outside the allowed radius (" + Math.round(distance) + "m away)");
+        }
+        if (recordRepository.existsBySessionIdAndStudentId(sessionId, student.getId())) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT, "Attendance already marked");
+        }
+        if (nonceRepository.existsBySessionIdAndStudentIdAndNonce(sessionId, student.getId(), nonce)) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT, "QR code already used");
+        }
+
+        AttendanceStatus status = Duration.between(session.getStartedAt(), Instant.now()).toMinutes() > LATE_AFTER_MINUTES
+                ? AttendanceStatus.LATE
+                : AttendanceStatus.PRESENT;
+        AttendanceRecord record = recordRepository.save(
+                new AttendanceRecord(session, student, status, AttendanceSource.QR));
+        nonceRepository.save(new UsedQrNonce(session, student, nonce));
+        return toRecordResponse(record);
+    }
+
+    private double haversineMeters(double lat1, double lon1, double lat2, double lon2) {
+        double earthRadius = 6371000.0;
+        double dLat = Math.toRadians(lat2 - lat1);
+        double dLon = Math.toRadians(lon2 - lon1);
+        double a = Math.sin(dLat / 2) * Math.sin(dLat / 2)
+                + Math.cos(Math.toRadians(lat1)) * Math.cos(Math.toRadians(lat2))
+                * Math.sin(dLon / 2) * Math.sin(dLon / 2);
+        return earthRadius * 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
+    }
+
     private Teacher getTeacher(UUID teacherUserId) {
         return teacherRepository.findByUserId(teacherUserId)
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Teacher profile not found"));
@@ -82,10 +160,26 @@ public class AttendanceService {
         return academicClass;
     }
 
+    private AttendanceSession getOwnedSession(Teacher teacher, UUID sessionId) {
+        AttendanceSession session = sessionRepository.findById(sessionId)
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Session not found"));
+        if (!session.getAcademicClass().getTeacher().getId().equals(teacher.getId())) {
+            throw new ResponseStatusException(HttpStatus.FORBIDDEN, "You do not own this session");
+        }
+        return session;
+    }
+
     private SessionResponse toSessionResponse(AttendanceSession s) {
         return new SessionResponse(s.getId(), s.getAcademicClass().getId(),
                 s.getAcademicClass().getSubject().getCode(), s.getAcademicClass().getSection(),
                 s.getStartedAt(), s.getEndedAt(), s.isActive(),
                 s.getLatitude(), s.getLongitude(), s.getRadiusM());
+    }
+
+    private AttendanceRecordResponse toRecordResponse(AttendanceRecord r) {
+        return new AttendanceRecordResponse(r.getId(), r.getSession().getId(),
+                r.getSession().getAcademicClass().getSubject().getCode(),
+                r.getStudent().getFullName(), r.getStudent().getRollNumber(),
+                r.getStatus().name(), r.getSource().name(), r.getMarkedAt());
     }
 }

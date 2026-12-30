@@ -1,11 +1,14 @@
 package com.baiju13.attendx.controller;
 
+import com.baiju13.attendx.dto.AttendanceRecordResponse;
 import com.baiju13.attendx.dto.ClassResponse;
+import com.baiju13.attendx.dto.MarkAttendanceRequest;
 import com.baiju13.attendx.service.AcademicService;
+import com.baiju13.attendx.service.AttendanceService;
+import jakarta.validation.Valid;
+import org.springframework.http.HttpStatus;
 import org.springframework.security.core.Authentication;
-import org.springframework.web.bind.annotation.GetMapping;
-import org.springframework.web.bind.annotation.RequestMapping;
-import org.springframework.web.bind.annotation.RestController;
+import org.springframework.web.bind.annotation.*;
 
 import java.util.List;
 import java.util.UUID;
@@ -15,14 +18,26 @@ import java.util.UUID;
 public class StudentController {
 
     private final AcademicService academicService;
+    private final AttendanceService attendanceService;
 
-    public StudentController(AcademicService academicService) {
+    public StudentController(AcademicService academicService, AttendanceService attendanceService) {
         this.academicService = academicService;
+        this.attendanceService = attendanceService;
     }
 
     @GetMapping("/classes")
     public List<ClassResponse> myClasses(Authentication authentication) {
-        UUID userId = (UUID) authentication.getPrincipal();
-        return academicService.listClassesForStudent(userId);
+        return academicService.listClassesForStudent(userId(authentication));
+    }
+
+    @PostMapping("/attendance/mark")
+    @ResponseStatus(HttpStatus.CREATED)
+    public AttendanceRecordResponse markAttendance(Authentication authentication,
+                                                   @Valid @RequestBody MarkAttendanceRequest request) {
+        return attendanceService.markAttendance(userId(authentication), request);
+    }
+
+    private UUID userId(Authentication authentication) {
+        return (UUID) authentication.getPrincipal();
     }
 }
