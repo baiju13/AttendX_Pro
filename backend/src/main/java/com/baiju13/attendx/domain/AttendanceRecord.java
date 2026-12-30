@@ -45,6 +45,11 @@ public class AttendanceRecord {
         this.source = source;
     }
 
+    public void correctTo(AttendanceStatus status) {
+        this.status = status;
+        this.source = AttendanceSource.MANUAL;
+    }
+
     public UUID getId() { return id; }
     public AttendanceSession getSession() { return session; }
     public Student getStudent() { return student; }
@@ -52,3 +57,4 @@ public class AttendanceRecord {
     public AttendanceSource getSource() { return source; }
     public Instant getMarkedAt() { return markedAt; }
 }
+

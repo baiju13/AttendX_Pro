@@ -2,6 +2,7 @@ package com.baiju13.attendx.controller;
 
 import com.baiju13.attendx.dto.AttendanceRecordResponse;
 import com.baiju13.attendx.dto.ClassResponse;
+import com.baiju13.attendx.dto.ManualMarkRequest;
 import com.baiju13.attendx.dto.QrTokenResponse;
 import com.baiju13.attendx.dto.SessionResponse;
 import com.baiju13.attendx.dto.StartSessionRequest;
@@ -60,9 +61,16 @@ public class TeacherController {
         return attendanceService.listRecordsForSession(userId(authentication), sessionId);
     }
 
+    @PostMapping("/sessions/{sessionId}/manual-mark")
+    public AttendanceRecordResponse manualMark(Authentication authentication, @PathVariable UUID sessionId,
+                                               @Valid @RequestBody ManualMarkRequest request) {
+        return attendanceService.manualMark(userId(authentication), sessionId, request);
+    }
+
     private UUID userId(Authentication authentication) {
         return (UUID) authentication.getPrincipal();
     }
 }
+
 
 

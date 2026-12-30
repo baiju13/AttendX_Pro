@@ -176,6 +176,25 @@ public class AttendanceService {
         return studentRepository.findByUserId(studentUserId)
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Student profile not found"));
     }
+    @Transactional
+    public AttendanceRecordResponse manualMark(UUID teacherUserId, UUID sessionId, ManualMarkRequest request) {
+        Teacher teacher = getTeacher(teacherUserId);
+        AttendanceSession session = getOwnedSession(teacher, sessionId);
+        Student student = studentRepository.findById(request.studentId())
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Student not found"));
+        if (!enrollmentRepository.existsByAcademicClassIdAndStudentId(
+                session.getAcademicClass().getId(), student.getId())) {
+            throw new ResponseStatusException(HttpStatus.FORBIDDEN, "Student is not enrolled in this class");
+        }
+        AttendanceRecord record = recordRepository.findBySessionIdAndStudentId(sessionId, student.getId())
+                .map(existing -> {
+                    existing.correctTo(request.status());
+                    return existing;
+                })
+                .orElseGet(() -> recordRepository.save(
+                        new AttendanceRecord(session, student, request.status(), AttendanceSource.MANUAL)));
+        return toRecordResponse(record);
+    }
     private double haversineMeters(double lat1, double lon1, double lat2, double lon2) {
         double earthRadius = 6371000.0;
         double dLat = Math.toRadians(lat2 - lat1);
@@ -223,4 +242,6 @@ public class AttendanceService {
                 r.getStatus().name(), r.getSource().name(), r.getMarkedAt());
     }
 }
+
+
 
