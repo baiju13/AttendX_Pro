@@ -28,6 +28,7 @@ public class AttendanceService {
     private final AttendanceRecordRepository recordRepository;
     private final UsedQrNonceRepository nonceRepository;
     private final QrTokenService qrTokenService;
+    private final DeviceRepository deviceRepository;
 
     public AttendanceService(TeacherRepository teacherRepository,
                              StudentRepository studentRepository,
@@ -36,7 +37,8 @@ public class AttendanceService {
                              AttendanceSessionRepository sessionRepository,
                              AttendanceRecordRepository recordRepository,
                              UsedQrNonceRepository nonceRepository,
-                             QrTokenService qrTokenService) {
+                             QrTokenService qrTokenService,
+                             DeviceRepository deviceRepository) {
         this.teacherRepository = teacherRepository;
         this.studentRepository = studentRepository;
         this.classRepository = classRepository;
@@ -45,6 +47,7 @@ public class AttendanceService {
         this.recordRepository = recordRepository;
         this.nonceRepository = nonceRepository;
         this.qrTokenService = qrTokenService;
+        this.deviceRepository = deviceRepository;
     }
 
     @Transactional
@@ -95,6 +98,14 @@ public class AttendanceService {
     public AttendanceRecordResponse markAttendance(UUID studentUserId, MarkAttendanceRequest request) {
         Student student = studentRepository.findByUserId(studentUserId)
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Student profile not found"));
+
+        var boundDevice = deviceRepository.findByUserIdAndActiveTrue(studentUserId)
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.FORBIDDEN,
+                        "No device bound to this account. Register your device first."));
+        if (!boundDevice.getDeviceId().equals(request.deviceId())) {
+            throw new ResponseStatusException(HttpStatus.FORBIDDEN,
+                    "This device is not bound to your account");
+        }
 
         Claims claims;
         try {
@@ -263,6 +274,7 @@ public class AttendanceService {
                 r.getStatus().name(), r.getSource().name(), r.getMarkedAt());
     }
 }
+
 
 
 
