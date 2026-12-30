@@ -1,6 +1,7 @@
 package com.baiju13.attendx.controller;
 
 import com.baiju13.attendx.dto.AttendanceRecordResponse;
+import com.baiju13.attendx.dto.AttendanceSummaryResponse;
 import com.baiju13.attendx.dto.ClassResponse;
 import com.baiju13.attendx.dto.MarkAttendanceRequest;
 import com.baiju13.attendx.service.AcademicService;
@@ -37,7 +38,18 @@ public class StudentController {
         return attendanceService.markAttendance(userId(authentication), request);
     }
 
+    @GetMapping("/attendance/history")
+    public List<AttendanceRecordResponse> history(Authentication authentication) {
+        return attendanceService.listMyRecords(userId(authentication));
+    }
+
+    @GetMapping("/classes/{classId}/attendance-summary")
+    public AttendanceSummaryResponse summary(Authentication authentication, @PathVariable UUID classId) {
+        return attendanceService.getSummaryForClass(userId(authentication), classId);
+    }
+
     private UUID userId(Authentication authentication) {
         return (UUID) authentication.getPrincipal();
     }
 }
+

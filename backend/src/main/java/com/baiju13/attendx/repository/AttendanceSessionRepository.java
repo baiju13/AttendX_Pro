@@ -10,4 +10,6 @@ import java.util.UUID;
 public interface AttendanceSessionRepository extends JpaRepository<AttendanceSession, UUID> {
     List<AttendanceSession> findByAcademicClassIdOrderByStartedAtDesc(UUID classId);
     Optional<AttendanceSession> findFirstByAcademicClassIdAndEndedAtIsNullOrderByStartedAtDesc(UUID classId);
+    long countByAcademicClassId(UUID classId);
 }
+

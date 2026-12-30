@@ -1,5 +1,6 @@
 package com.baiju13.attendx.controller;
 
+import com.baiju13.attendx.dto.AttendanceRecordResponse;
 import com.baiju13.attendx.dto.ClassResponse;
 import com.baiju13.attendx.dto.QrTokenResponse;
 import com.baiju13.attendx.dto.SessionResponse;
@@ -54,8 +55,14 @@ public class TeacherController {
         return attendanceService.generateQrToken(userId(authentication), sessionId);
     }
 
+    @GetMapping("/sessions/{sessionId}/records")
+    public List<AttendanceRecordResponse> sessionRecords(Authentication authentication, @PathVariable UUID sessionId) {
+        return attendanceService.listRecordsForSession(userId(authentication), sessionId);
+    }
+
     private UUID userId(Authentication authentication) {
         return (UUID) authentication.getPrincipal();
     }
 }
+
 

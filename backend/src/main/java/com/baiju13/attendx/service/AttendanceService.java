@@ -136,6 +136,46 @@ public class AttendanceService {
         return toRecordResponse(record);
     }
 
+    @Transactional(readOnly = true)
+    public List<AttendanceRecordResponse> listRecordsForSession(UUID teacherUserId, UUID sessionId) {
+        Teacher teacher = getTeacher(teacherUserId);
+        getOwnedSession(teacher, sessionId);
+        return recordRepository.findBySessionId(sessionId).stream()
+                .map(this::toRecordResponse)
+                .toList();
+    }
+
+    @Transactional(readOnly = true)
+    public List<AttendanceRecordResponse> listMyRecords(UUID studentUserId) {
+        Student student = getStudent(studentUserId);
+        return recordRepository.findByStudentIdOrderByMarkedAtDesc(student.getId()).stream()
+                .map(this::toRecordResponse)
+                .toList();
+    }
+
+    @Transactional(readOnly = true)
+    public AttendanceSummaryResponse getSummaryForClass(UUID studentUserId, UUID classId) {
+        Student student = getStudent(studentUserId);
+        AcademicClass academicClass = classRepository.findById(classId)
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Class not found"));
+        if (!enrollmentRepository.existsByAcademicClassIdAndStudentId(classId, student.getId())) {
+            throw new ResponseStatusException(HttpStatus.FORBIDDEN, "You are not enrolled in this class");
+        }
+        long total = sessionRepository.countByAcademicClassId(classId);
+        long present = recordRepository.countByStudentIdAndSessionAcademicClassIdAndStatus(
+                student.getId(), classId, AttendanceStatus.PRESENT);
+        long late = recordRepository.countByStudentIdAndSessionAcademicClassIdAndStatus(
+                student.getId(), classId, AttendanceStatus.LATE);
+        long absent = Math.max(0, total - present - late);
+        double percentage = total == 0 ? 0.0 : Math.round((present + late) * 10000.0 / total) / 100.0;
+        return new AttendanceSummaryResponse(classId, academicClass.getSubject().getCode(),
+                academicClass.getSection(), total, present, late, absent, percentage);
+    }
+
+    private Student getStudent(UUID studentUserId) {
+        return studentRepository.findByUserId(studentUserId)
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Student profile not found"));
+    }
     private double haversineMeters(double lat1, double lon1, double lat2, double lon2) {
         double earthRadius = 6371000.0;
         double dLat = Math.toRadians(lat2 - lat1);
@@ -183,3 +223,4 @@ public class AttendanceService {
                 r.getStatus().name(), r.getSource().name(), r.getMarkedAt());
     }
 }
+

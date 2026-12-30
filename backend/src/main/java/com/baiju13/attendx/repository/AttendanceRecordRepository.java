@@ -12,4 +12,6 @@ public interface AttendanceRecordRepository extends JpaRepository<AttendanceReco
     List<AttendanceRecord> findBySessionId(UUID sessionId);
     List<AttendanceRecord> findByStudentIdOrderByMarkedAtDesc(UUID studentId);
     long countByStudentIdAndStatus(UUID studentId, AttendanceStatus status);
+    long countByStudentIdAndSessionAcademicClassIdAndStatus(UUID studentId, UUID classId, AttendanceStatus status);
 }
+
