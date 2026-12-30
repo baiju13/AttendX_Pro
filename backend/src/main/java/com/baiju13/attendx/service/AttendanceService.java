@@ -29,6 +29,7 @@ public class AttendanceService {
     private final UsedQrNonceRepository nonceRepository;
     private final QrTokenService qrTokenService;
     private final DeviceRepository deviceRepository;
+    private final AuditService auditService;
 
     public AttendanceService(TeacherRepository teacherRepository,
                              StudentRepository studentRepository,
@@ -38,7 +39,8 @@ public class AttendanceService {
                              AttendanceRecordRepository recordRepository,
                              UsedQrNonceRepository nonceRepository,
                              QrTokenService qrTokenService,
-                             DeviceRepository deviceRepository) {
+                             DeviceRepository deviceRepository,
+                             AuditService auditService) {
         this.teacherRepository = teacherRepository;
         this.studentRepository = studentRepository;
         this.classRepository = classRepository;
@@ -48,6 +50,7 @@ public class AttendanceService {
         this.nonceRepository = nonceRepository;
         this.qrTokenService = qrTokenService;
         this.deviceRepository = deviceRepository;
+        this.auditService = auditService;
     }
 
     @Transactional
@@ -60,6 +63,7 @@ public class AttendanceService {
                 });
         AttendanceSession session = sessionRepository.save(new AttendanceSession(
                 academicClass, request.latitude(), request.longitude(), request.radiusM()));
+        auditService.log(teacherUserId, "SESSION_STARTED", "SESSION", session.getId(), "classId=" + classId);
         return toSessionResponse(session);
     }
 
@@ -71,6 +75,7 @@ public class AttendanceService {
             throw new ResponseStatusException(HttpStatus.CONFLICT, "Session already ended");
         }
         session.end();
+        auditService.log(teacherUserId, "SESSION_ENDED", "SESSION", session.getId(), null);
         return toSessionResponse(session);
     }
 
@@ -204,6 +209,7 @@ public class AttendanceService {
                 })
                 .orElseGet(() -> recordRepository.save(
                         new AttendanceRecord(session, student, request.status(), AttendanceSource.MANUAL)));
+        auditService.log(teacherUserId, "MANUAL_MARK", "ATTENDANCE_RECORD", record.getId(), "studentId=" + student.getId() + " status=" + request.status());
         return toRecordResponse(record);
     }
     @Transactional(readOnly = true)
@@ -274,6 +280,7 @@ public class AttendanceService {
                 r.getStatus().name(), r.getSource().name(), r.getMarkedAt());
     }
 }
+
 
 
 

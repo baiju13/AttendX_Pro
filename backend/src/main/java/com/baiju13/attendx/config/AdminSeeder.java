@@ -37,8 +37,16 @@ public class AdminSeeder implements ApplicationRunner {
             log.info("ADMIN_EMAIL or ADMIN_PASSWORD not set, skipping admin seed");
             return;
         }
-        if (userRepository.existsByEmail(adminEmail)) {
-            log.info("Admin user already exists: {}", adminEmail);
+        var existing = userRepository.findByEmail(adminEmail);
+        if (existing.isPresent()) {
+            User admin = existing.get();
+            if (!passwordEncoder.matches(adminPassword, admin.getPasswordHash())) {
+                admin.setPasswordHash(passwordEncoder.encode(adminPassword));
+                userRepository.save(admin);
+                log.warn("Admin password synced from ADMIN_PASSWORD env: {}", adminEmail);
+            } else {
+                log.info("Admin user already exists: {}", adminEmail);
+            }
             return;
         }
         User admin = new User(adminEmail, passwordEncoder.encode(adminPassword), Role.ADMIN);
@@ -46,3 +54,4 @@ public class AdminSeeder implements ApplicationRunner {
         log.info("Seeded admin user: {}", adminEmail);
     }
 }
+

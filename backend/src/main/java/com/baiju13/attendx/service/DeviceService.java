@@ -18,10 +18,12 @@ public class DeviceService {
 
     private final DeviceRepository deviceRepository;
     private final UserRepository userRepository;
+    private final AuditService auditService;
 
-    public DeviceService(DeviceRepository deviceRepository, UserRepository userRepository) {
+    public DeviceService(DeviceRepository deviceRepository, UserRepository userRepository, AuditService auditService) {
         this.deviceRepository = deviceRepository;
         this.userRepository = userRepository;
+        this.auditService = auditService;
     }
 
     @Transactional
@@ -42,6 +44,7 @@ public class DeviceService {
                     return existing;
                 })
                 .orElseGet(() -> deviceRepository.saveAndFlush(new Device(user, request.deviceId())));
+        auditService.log(userId, "DEVICE_BOUND", "DEVICE", device.getId(), "deviceId=" + request.deviceId());
         return toResponse(device);
     }
 
@@ -53,12 +56,14 @@ public class DeviceService {
     }
 
     @Transactional
-    public void resetForUser(UUID userId) {
+    public void resetForUser(UUID adminId, UUID userId) {
         deviceRepository.findByUserId(userId).forEach(Device::deactivate);
+        auditService.log(adminId, "DEVICE_RESET", "USER", userId, null);
     }
 
     private DeviceResponse toResponse(Device device) {
         return new DeviceResponse(device.getId(), device.getDeviceId(), device.isActive(), device.getCreatedAt());
     }
 }
+
 
