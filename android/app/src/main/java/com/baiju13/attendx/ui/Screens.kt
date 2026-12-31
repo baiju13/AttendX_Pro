@@ -40,9 +40,16 @@ fun LoginScreen(state: AuthUiState, onLogin: (String, String) -> Unit) {
 }
 
 @Composable
-fun HomeScreen(state: AuthUiState, student: StudentUiState, onRefresh: () -> Unit, onLogout: () -> Unit, onMark: (String, Double, Double, String) -> Unit, onClearMarkMessage: () -> Unit) {
+fun HomeScreen(state: AuthUiState, student: StudentUiState, onRefresh: () -> Unit, onLogout: () -> Unit, onMark: (String, Double, Double, String) -> Unit, onClearMarkMessage: () -> Unit, onRetryDevice: () -> Unit) {
     var showMark by rememberSaveable { mutableStateOf(false) }
+    val snackbarHostState = remember { SnackbarHostState() }
+    LaunchedEffect(student.markMessage) {
+        val msg = student.markMessage ?: return@LaunchedEffect
+        snackbarHostState.showSnackbar(msg)
+        onClearMarkMessage()
+    }
     if (showMark) MarkAttendanceDialog(marking = student.marking, onDismiss = { showMark = false }, onMark = { t, lat, lng, dev -> onMark(t, lat, lng, dev); showMark = false })
+    Box(modifier = Modifier.fillMaxSize()) {
     LazyColumn(modifier = Modifier.fillMaxSize().padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         item {
             Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
@@ -61,8 +68,10 @@ fun HomeScreen(state: AuthUiState, student: StudentUiState, onRefresh: () -> Uni
                 if (student.loading) CircularProgressIndicator(Modifier.size(18.dp))
             }
             Button(onClick = { onClearMarkMessage(); showMark = true }, modifier = Modifier.fillMaxWidth().height(52.dp)) { Text("Mark Attendance") }
-            if (student.deviceError != null) Text("Device: ${student.deviceError}", color = MaterialTheme.colorScheme.error)
-            if (student.markMessage != null) Text(student.markMessage, style = MaterialTheme.typography.bodyMedium)
+            if (student.deviceError != null) Row(verticalAlignment = Alignment.CenterVertically) {
+                Text("Device: ${student.deviceError}", color = MaterialTheme.colorScheme.error, modifier = Modifier.weight(1f))
+                TextButton(onClick = onRetryDevice) { Text("Retry") }
+            }
             if (student.error != null) Text(student.error, color = MaterialTheme.colorScheme.error)
             if (!student.loading && student.classes.isEmpty() && student.error == null)
                 Text("No classes enrolled yet.", style = MaterialTheme.typography.bodyMedium)
@@ -106,6 +115,8 @@ fun HomeScreen(state: AuthUiState, student: StudentUiState, onRefresh: () -> Uni
             }
         }
     }
+    SnackbarHost(snackbarHostState, modifier = Modifier.align(Alignment.BottomCenter).padding(16.dp))
+    }
 }
 
 
@@ -120,4 +131,5 @@ fun formatMarkedAt(value: String?): String {
         value.replace("T", " ").take(16)
     }
 }
+
 

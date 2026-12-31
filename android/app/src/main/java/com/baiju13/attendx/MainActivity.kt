@@ -70,7 +70,8 @@ class MainActivity : ComponentActivity() {
                                 onRefresh = { studentViewModel.load() },
                                 onLogout = { authViewModel.logout() },
                                 onMark = { t, lat, lng, dev -> studentViewModel.mark(t, lat, lng, dev) },
-                                onClearMarkMessage = { studentViewModel.clearMarkMessage() }
+                                onClearMarkMessage = { studentViewModel.clearMarkMessage() },
+                                onRetryDevice = { studentViewModel.ensureDevice(deviceId(applicationContext)) }
                             )
                         } else {
                             LoginScreen(state = state, onLogin = { e, p -> authViewModel.login(e, p) })
@@ -81,3 +82,4 @@ class MainActivity : ComponentActivity() {
         }
     }
 }
+

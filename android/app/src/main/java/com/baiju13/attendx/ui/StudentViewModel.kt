@@ -42,10 +42,11 @@ class StudentViewModel(private val repository: StudentRepository) : ViewModel() 
     }
 
     fun ensureDevice(deviceId: String) {
+        _state.value = _state.value.copy(deviceError = null)
         viewModelScope.launch {
-            repository.registerDevice(deviceId).onFailure { e ->
-                _state.value = _state.value.copy(deviceError = e.message)
-            }
+            repository.registerDevice(deviceId)
+                .onSuccess { _state.value = _state.value.copy(deviceError = null) }
+                .onFailure { e -> _state.value = _state.value.copy(deviceError = e.message) }
         }
     }
 
@@ -71,3 +72,5 @@ class StudentViewModel(private val repository: StudentRepository) : ViewModel() 
         _state.value = _state.value.copy(markMessage = null)
     }
 }
+
+
