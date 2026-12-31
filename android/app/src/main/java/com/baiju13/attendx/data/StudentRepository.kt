@@ -3,6 +3,7 @@ package com.baiju13.attendx.data
 import org.json.JSONObject
 import retrofit2.Response
 import kotlinx.coroutines.flow.first
+import java.io.IOException
 
     class StudentRepository(
         private val api: ApiService,
@@ -65,6 +66,8 @@ import kotlinx.coroutines.flow.first
             val body = response.body()
             if (response.isSuccessful && body != null) Result.success(body)
             else Result.failure(Exception(errorMessage(response)))
+        } catch (e: IOException) {
+            Result.failure(Exception("Cannot reach server. Check Wi-Fi and backend."))
         } catch (e: Exception) {
             Result.failure(e)
         }
