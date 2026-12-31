@@ -72,3 +72,22 @@ fun AttendanceRecordResponse.toEntity() = CachedHistoryEntity(
 fun CachedHistoryEntity.toResponse() = AttendanceRecordResponse(
     id, sessionId, studentId, subjectCode, studentName, rollNumber, status, source, markedAt
 )
+
+
+@Entity(tableName = "cached_teacher_classes")
+data class CachedTeacherClassEntity(
+    @PrimaryKey val id: String,
+    val subjectCode: String,
+    val subjectName: String,
+    val teacherName: String?,
+    val section: String,
+    val semester: Int
+)
+
+fun ClassResponse.toTeacherEntity() = CachedTeacherClassEntity(
+    id, subjectCode, subjectName, teacherName, section, semester
+)
+
+fun CachedTeacherClassEntity.toResponse() = ClassResponse(
+    id, subjectCode, subjectName, teacherName, section, semester
+)

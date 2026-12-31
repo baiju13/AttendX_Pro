@@ -52,8 +52,15 @@ class AuthViewModel(private val repository: AuthRepository) : ViewModel() {
                 .onSuccess {
                     _state.value = AuthUiState(loading = false, me = it, loggedIn = true)
                 }
-                .onFailure {
-                    _state.value = AuthUiState(loading = false, error = it.message, loggedIn = false)
+                .onFailure { error ->
+                    val offlineMe = if (error.message?.startsWith("Cannot reach") == true) {
+                        repository.cachedMe()
+                    } else null
+                    _state.value = if (offlineMe != null) {
+                        AuthUiState(loading = false, me = offlineMe, loggedIn = true)
+                    } else {
+                        AuthUiState(loading = false, error = error.message, loggedIn = false)
+                    }
                 }
         }
     }

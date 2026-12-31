@@ -35,4 +35,13 @@ interface ClassDao {
 
     @Query("DELETE FROM cached_history")
     suspend fun clearHistory()
+
+    @Query("SELECT * FROM cached_teacher_classes ORDER BY subjectCode")
+    suspend fun teacherClasses(): List<CachedTeacherClassEntity>
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun insertTeacherClasses(classes: List<CachedTeacherClassEntity>)
+
+    @Query("DELETE FROM cached_teacher_classes")
+    suspend fun clearTeacherClasses()
 }

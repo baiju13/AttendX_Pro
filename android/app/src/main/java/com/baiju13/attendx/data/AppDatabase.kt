@@ -6,8 +6,8 @@ import androidx.room.Room
 import androidx.room.RoomDatabase
 
 @Database(
-    entities = [CachedClassEntity::class, CachedSummaryEntity::class, CachedHistoryEntity::class],
-    version = 3,
+    entities = [CachedClassEntity::class, CachedSummaryEntity::class, CachedHistoryEntity::class, CachedTeacherClassEntity::class],
+    version = 4,
     exportSchema = false
 )
 abstract class AppDatabase : RoomDatabase() {

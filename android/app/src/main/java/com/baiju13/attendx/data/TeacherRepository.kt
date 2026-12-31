@@ -2,11 +2,33 @@ package com.baiju13.attendx.data
 
 import org.json.JSONObject
 import retrofit2.Response
+import java.io.IOException
 
-class TeacherRepository(private val api: ApiService) {
+class TeacherRepository(
+    private val api: ApiService,
+    private val classDao: ClassDao
+) {
 
-    suspend fun classes(): Result<List<ClassResponse>> =
-        call { api.teacherClasses() }
+    suspend fun classes(): Result<Pair<List<ClassResponse>, Boolean>> {
+        val result = call { api.teacherClasses() }
+        return result.fold(
+            onSuccess = { classes ->
+                classDao.clearTeacherClasses()
+                classDao.insertTeacherClasses(classes.map { it.toTeacherEntity() })
+                Result.success(classes to false)
+            },
+            onFailure = { error ->
+                val cached = classDao.teacherClasses().map { it.toResponse() }
+                if (cached.isNotEmpty() && error is IOException) {
+                    Result.success(cached to true)
+                } else if (error is IOException) {
+                    Result.failure(Exception("Cannot reach server. Check Wi-Fi and backend."))
+                } else {
+                    Result.failure(error)
+                }
+            }
+        )
+    }
 
     suspend fun startSession(classId: String, latitude: Double, longitude: Double, radiusM: Int): Result<SessionResponse> =
         call { api.startSession(classId, StartSessionRequest(latitude, longitude, radiusM)) }

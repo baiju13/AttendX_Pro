@@ -14,6 +14,8 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import java.time.Instant
+import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitAll
 
 data class TeacherUiState(
     val historyClass: ClassResponse? = null,
@@ -49,17 +51,20 @@ class TeacherViewModel(private val repository: TeacherRepository) : ViewModel() 
         _state.value = _state.value.copy(loading = true, error = null)
         viewModelScope.launch {
             repository.classes()
-                .onSuccess { classes ->
-                    _state.value = _state.value.copy(loading = false, classes = classes)
-                    if (_state.value.session == null) {
-                        for (cls in classes) {
-                            val active = repository.sessions(cls.id).getOrNull()?.firstOrNull { it.active }
-                            if (active != null) {
-                                _state.value = _state.value.copy(session = active, message = "Resumed active session")
-                                loadSessionRoster(active.classId)
-                                startPolling(active.id)
-                                break
-                            }
+                .onSuccess { (classes, offline) ->
+                    _state.value = _state.value.copy(
+                        loading = false,
+                        classes = classes,
+                        message = if (offline) "Offline: showing saved classes" else _state.value.message
+                    )
+                    if (_state.value.session == null && !offline) {
+                        val active = classes.map { cls ->
+                            async { repository.sessions(cls.id).getOrNull()?.firstOrNull { it.active } }
+                        }.awaitAll().firstOrNull { it != null }
+                        if (active != null) {
+                            _state.value = _state.value.copy(session = active, message = "Resumed active session")
+                            loadSessionRoster(active.classId)
+                            startPolling(active.id)
                         }
                     }
                 }
@@ -130,10 +135,12 @@ class TeacherViewModel(private val repository: TeacherRepository) : ViewModel() 
     fun openSessionEdit(session: SessionResponse) {
         _state.value = _state.value.copy(editSession = session, editRecords = emptyList(), editRoster = emptyList())
         viewModelScope.launch {
-            repository.records(session.id)
+            val recordsDeferred = async { repository.records(session.id) }
+            val rosterDeferred = async { repository.roster(session.classId) }
+            recordsDeferred.await()
                 .onSuccess { _state.value = _state.value.copy(editRecords = it) }
                 .onFailure { _state.value = _state.value.copy(error = it.message) }
-            repository.roster(session.classId)
+            rosterDeferred.await()
                 .onSuccess { _state.value = _state.value.copy(editRoster = it) }
         }
     }

@@ -11,6 +11,8 @@ class AuthRepository(
     val email = tokenStore.email
     val role = tokenStore.role
 
+    suspend fun cachedMe(): MeResponse? = tokenStore.cachedMe()
+
     suspend fun login(email: String, password: String): Result<LoginResponse> {
         return try {
             val response = api.login(LoginRequest(email.trim(), password))
@@ -31,12 +33,15 @@ class AuthRepository(
             val response = api.me()
             val body = response.body()
             if (response.isSuccessful && body != null) {
+                tokenStore.saveMe(body)
                 Result.success(body)
             } else if (response.code() == 401 && refresh()) {
                 val retry = api.me()
                 val retryBody = retry.body()
-                if (retry.isSuccessful && retryBody != null) Result.success(retryBody)
-                else Result.failure(Exception("Session expired. Login again."))
+                if (retry.isSuccessful && retryBody != null) {
+                    tokenStore.saveMe(retryBody)
+                    Result.success(retryBody)
+                } else Result.failure(Exception("Session expired. Login again."))
             } else {
                 Result.failure(Exception(parseError(response.errorBody()?.string(), response.code())))
             }
@@ -57,7 +62,6 @@ class AuthRepository(
                 if (response.code() in listOf(400, 401, 403)) tokenStore.clear()
                 false
             }
-
         } catch (e: Exception) {
             false
         }
@@ -82,4 +86,3 @@ class AuthRepository(
         }
     }
 }
-
