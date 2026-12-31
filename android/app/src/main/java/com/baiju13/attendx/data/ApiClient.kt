@@ -51,11 +51,18 @@ object ApiClient {
                         .url(BASE_URL + "api/auth/refresh")
                         .post(body)
                         .build()
-                    val refreshResponse = OkHttpClient().newCall(refreshRequest).execute()
-                    if (!refreshResponse.isSuccessful) {
-                        runBlocking { tokenStore.clear() }
+                    val refreshResponse = try {
+                        OkHttpClient().newCall(refreshRequest).execute()
+                    } catch (e: java.io.IOException) {
                         return null
                     }
+                    if (!refreshResponse.isSuccessful) {
+                        if (refreshResponse.code in listOf(400, 401, 403)) {
+                            runBlocking { tokenStore.clear() }
+                        }
+                        return null
+                    }
+
                     val login = Gson().fromJson(
                         refreshResponse.body?.string(), LoginResponse::class.java
                     ) ?: return null

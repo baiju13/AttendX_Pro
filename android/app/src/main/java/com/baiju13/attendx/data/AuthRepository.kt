@@ -54,9 +54,10 @@ class AuthRepository(
                 tokenStore.save(body)
                 true
             } else {
-                tokenStore.clear()
+                if (response.code() in listOf(400, 401, 403)) tokenStore.clear()
                 false
             }
+
         } catch (e: Exception) {
             false
         }
