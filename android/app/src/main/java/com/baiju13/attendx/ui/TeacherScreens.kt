@@ -90,6 +90,26 @@ fun TeacherHomeScreen(
         else localError = "Location permission needed to start session"
     }
 
+    val exportLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.CreateDocument("text/csv")
+    ) { uri ->
+        if (uri != null) {
+            try {
+                fun esc(v: String) = "\"" + v.replace("\"", "\"\"") + "\""
+                context.contentResolver.openOutputStream(uri)?.bufferedWriter()?.use { w ->
+                    w.write("Roll Number,Student Name,Present,Late,Absent,Percentage\n")
+                    teacher.roster.forEach { e ->
+                        w.write("${esc(e.rollNumber ?: "")},${esc(e.fullName)},${e.present},${e.late},${e.absent},${"%.1f".format(e.percentage)}\n")
+                    }
+                }
+                localError = "CSV exported"
+            } catch (e: Exception) {
+                localError = "Export failed: ${e.message}"
+            }
+        }
+    }
+
+
     fun requestStart(cls: ClassResponse) {
         val granted = ContextCompat.checkSelfPermission(context, Manifest.permission.ACCESS_FINE_LOCATION) == PackageManager.PERMISSION_GRANTED
         if (granted) beginStart(cls) else {
@@ -118,6 +138,15 @@ fun TeacherHomeScreen(
                     }
                 }
             },
+
+            dismissButton = {
+                if (teacher.roster.isNotEmpty()) {
+                    TextButton(onClick = {
+                        exportLauncher.launch("${teacher.rosterClass.subjectCode}_${teacher.rosterClass.section}_attendance.csv")
+                    }) { Text("Export CSV") }
+                }
+            },
+
             confirmButton = { TextButton(onClick = onCloseRoster) { Text("Close") } }
         )
     }
