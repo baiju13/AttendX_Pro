@@ -28,6 +28,7 @@ import com.baiju13.attendx.ui.TeacherHomeScreen
 import com.baiju13.attendx.ui.TeacherViewModel
 import com.baiju13.attendx.ui.deviceId
 import com.baiju13.attendx.ui.theme.AttendXProTheme
+import com.baiju13.attendx.data.AppDatabase
 
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -37,7 +38,7 @@ class MainActivity : ComponentActivity() {
         val tokenStore = TokenStore(applicationContext)
         val api = ApiClient.create(tokenStore)
         val authRepository = AuthRepository(api, tokenStore)
-        val studentRepository = StudentRepository(api)
+        val studentRepository = StudentRepository(api, AppDatabase.get(applicationContext).classDao())
         val teacherRepository = TeacherRepository(api)
 
         val authFactory = object : ViewModelProvider.Factory {

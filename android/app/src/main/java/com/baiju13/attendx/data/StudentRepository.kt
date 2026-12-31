@@ -2,19 +2,48 @@ package com.baiju13.attendx.data
 
 import org.json.JSONObject
 import retrofit2.Response
+import kotlinx.coroutines.flow.first
 
-class StudentRepository(private val api: ApiService) {
+    class StudentRepository(
+        private val api: ApiService,
+        private val classDao: ClassDao
+    ) {
 
-    suspend fun classesWithSummary(): Result<List<Pair<ClassResponse, AttendanceSummaryResponse?>>> {
-        val classesResult = call { api.myClasses() }
-        val classes = classesResult.getOrElse { return Result.failure(it) }
-        return Result.success(classes.map { cls ->
-            cls to call { api.classSummary(cls.id) }.getOrNull()
-        })
-    }
+        suspend fun classesWithSummary(): Result<List<Pair<ClassResponse, AttendanceSummaryResponse?>>> {
+            val classesResult = call { api.myClasses() }
+            val classes = classesResult.getOrElse { error ->
+                val cached = classDao.observeClasses().first()
+                if (cached.isEmpty()) return Result.failure(error)
+                val summaries = classDao.summaries().associateBy { it.classId }
+                return Result.success(cached.map { entity ->
+                    entity.toResponse() to summaries[entity.id]?.toResponse()
+                })
+            }
+            classDao.clearAll()
+            classDao.insertAll(classes.map { it.toEntity() })
+            val pairs = classes.map { cls ->
+                cls to call { api.classSummary(cls.id) }.getOrNull()
+            }
+            classDao.clearSummaries()
+            classDao.insertSummaries(pairs.mapNotNull { it.second?.toEntity() })
+            return Result.success(pairs)
+        }
 
-    suspend fun history(): Result<List<AttendanceRecordResponse>> =
-        call { api.attendanceHistory() }
+        suspend fun history(): Result<List<AttendanceRecordResponse>> {
+            val result = call { api.attendanceHistory() }
+            return result.fold(
+                onSuccess = { records ->
+                    classDao.clearHistory()
+                    classDao.insertHistory(records.map { it.toEntity() })
+                    Result.success(records)
+                },
+                onFailure = { error ->
+                    val cached = classDao.history()
+                    if (cached.isEmpty()) Result.failure(error)
+                    else Result.success(cached.map { it.toResponse() })
+                }
+            )
+        }
 
     suspend fun registerDevice(deviceId: String): Result<DeviceResponse> =
         call { api.registerDevice(RegisterDeviceRequest(deviceId)) }
