@@ -91,3 +91,13 @@ fun ClassResponse.toTeacherEntity() = CachedTeacherClassEntity(
 fun CachedTeacherClassEntity.toResponse() = ClassResponse(
     id, subjectCode, subjectName, teacherName, section, semester
 )
+
+@Entity(tableName = "pending_manual_marks", primaryKeys = ["sessionId", "studentId"])
+data class PendingManualMarkEntity(
+    val sessionId: String,
+    val studentId: String,
+    val status: String,
+    val createdAt: Long
+)
+
+

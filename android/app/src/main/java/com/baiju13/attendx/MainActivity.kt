@@ -39,7 +39,7 @@ class MainActivity : ComponentActivity() {
         val api = ApiClient.create(tokenStore)
         val authRepository = AuthRepository(api, tokenStore)
         val studentRepository = StudentRepository(api, AppDatabase.get(applicationContext).classDao())
-        val teacherRepository = TeacherRepository(api, AppDatabase.get(applicationContext).classDao())
+        val teacherRepository = TeacherRepository(api, AppDatabase.get(applicationContext).classDao(), applicationContext)
 
         val authFactory = object : ViewModelProvider.Factory {
             @Suppress("UNCHECKED_CAST")

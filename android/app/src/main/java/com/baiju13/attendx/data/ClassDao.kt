@@ -44,4 +44,16 @@ interface ClassDao {
 
     @Query("DELETE FROM cached_teacher_classes")
     suspend fun clearTeacherClasses()
+
+    @Query("SELECT * FROM pending_manual_marks ORDER BY createdAt")
+    suspend fun pendingManualMarks(): List<PendingManualMarkEntity>
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun insertPendingManualMark(mark: PendingManualMarkEntity)
+
+    @Query("DELETE FROM pending_manual_marks WHERE sessionId = :sessionId AND studentId = :studentId")
+    suspend fun deletePendingManualMark(sessionId: String, studentId: String)
+
+    @Query("SELECT COUNT(*) FROM pending_manual_marks")
+    fun observePendingCount(): Flow<Int>
 }

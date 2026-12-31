@@ -3,12 +3,15 @@ package com.baiju13.attendx.data
 import org.json.JSONObject
 import retrofit2.Response
 import java.io.IOException
+import android.content.Context
 
 class TeacherRepository(
     private val api: ApiService,
-    private val classDao: ClassDao
+    private val classDao: ClassDao,
+    private val context: Context
 ) {
 
+    val pendingSyncCount = classDao.observePendingCount()
     suspend fun classes(): Result<Pair<List<ClassResponse>, Boolean>> {
         val result = call { api.teacherClasses() }
         return result.fold(
@@ -40,8 +43,22 @@ class TeacherRepository(
     suspend fun records(sessionId: String): Result<List<AttendanceRecordResponse>> =
         call { api.sessionRecords(sessionId) }
 
-    suspend fun manualMark(sessionId: String, studentId: String, status: String): Result<AttendanceRecordResponse> =
-        call { api.manualMark(sessionId, ManualMarkRequest(studentId, status)) }
+    suspend fun manualMark(sessionId: String, studentId: String, status: String): Result<Boolean> {
+        return try {
+            val response = api.manualMark(sessionId, ManualMarkRequest(studentId, status))
+            if (response.isSuccessful) {
+                Result.success(false)
+            } else {
+                Result.failure(Exception(errorMessage(response)))
+            }
+        } catch (e: IOException) {
+            classDao.insertPendingManualMark(
+                PendingManualMarkEntity(sessionId, studentId, status, System.currentTimeMillis())
+            )
+            ManualMarkSyncWorker.enqueue(context)
+            Result.success(true)
+        }
+    }
 
     suspend fun sessions(classId: String): Result<List<SessionResponse>> =
         call { api.classSessions(classId) }

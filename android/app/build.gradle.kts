@@ -67,5 +67,7 @@ dependencies {
     debugImplementation(libs.androidx.compose.ui.tooling)
     implementation(libs.androidx.room.runtime)
     ksp(libs.androidx.room.compiler)
+    implementation("androidx.work:work-runtime-ktx:2.10.0")
+
 }
 

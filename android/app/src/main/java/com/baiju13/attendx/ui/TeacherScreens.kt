@@ -227,6 +227,10 @@ fun TeacherHomeScreen(
             }
             if (teacher.error != null) Text(teacher.error, color = MaterialTheme.colorScheme.error)
             if (localError != null) Text(localError!!, color = MaterialTheme.colorScheme.error)
+            if (teacher.pendingSyncCount > 0) Text(
+                "${teacher.pendingSyncCount} mark(s) waiting to sync",
+                color = Color(0xFFE65100)
+            )
         }
 
         val session = teacher.session

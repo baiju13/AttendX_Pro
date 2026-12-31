@@ -36,8 +36,8 @@ data class TeacherUiState(
     val roster: List<RosterEntryResponse> = emptyList(),
     val rosterClass: ClassResponse? = null,
     val rosterLoading: Boolean = false,
-    val message: String? = null
-)
+    val message: String? = null,
+    val pendingSyncCount: Int = 0,)
 
 class TeacherViewModel(private val repository: TeacherRepository) : ViewModel() {
 
@@ -45,7 +45,13 @@ class TeacherViewModel(private val repository: TeacherRepository) : ViewModel() 
     val state: StateFlow<TeacherUiState> = _state
     private var qrJob: Job? = null
     private var recordsJob: Job? = null
-
+    init {
+        viewModelScope.launch {
+            repository.pendingSyncCount.collect { count ->
+                _state.value = _state.value.copy(pendingSyncCount = count)
+            }
+        }
+    }
     fun load() {
         if (_state.value.loading) return
         _state.value = _state.value.copy(loading = true, error = null)
@@ -153,9 +159,13 @@ class TeacherViewModel(private val repository: TeacherRepository) : ViewModel() 
         val session = _state.value.editSession ?: return
         viewModelScope.launch {
             repository.manualMark(session.id, studentId, status)
-                .onSuccess {
-                    repository.records(session.id)
-                        .onSuccess { recs -> _state.value = _state.value.copy(editRecords = recs) }
+                .onSuccess { queued ->
+                    if (queued) {
+                        _state.value = _state.value.copy(message = "Saved offline. Will sync when network returns.")
+                    } else {
+                        repository.records(session.id)
+                            .onSuccess { recs -> _state.value = _state.value.copy(editRecords = recs) }
+                    }
                 }
                 .onFailure { _state.value = _state.value.copy(error = it.message) }
         }
@@ -172,7 +182,13 @@ class TeacherViewModel(private val repository: TeacherRepository) : ViewModel() 
         val session = _state.value.session ?: return
         viewModelScope.launch {
             repository.manualMark(session.id, studentId, status)
-                .onSuccess { refreshRecords(session.id) }
+                .onSuccess { queued ->
+                    if (queued) {
+                        _state.value = _state.value.copy(message = "Saved offline. Will sync when network returns.")
+                    } else {
+                        refreshRecords(session.id)
+                    }
+                }
                 .onFailure { _state.value = _state.value.copy(error = it.message) }
         }
     }
