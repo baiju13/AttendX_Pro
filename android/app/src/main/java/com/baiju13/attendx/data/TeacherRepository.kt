@@ -19,10 +19,8 @@ class TeacherRepository(
             },
             onFailure = { error ->
                 val cached = classDao.teacherClasses().map { it.toResponse() }
-                if (cached.isNotEmpty() && error is IOException) {
+                if (cached.isNotEmpty() && error.message?.startsWith("Cannot reach") == true) {
                     Result.success(cached to true)
-                } else if (error is IOException) {
-                    Result.failure(Exception("Cannot reach server. Check Wi-Fi and backend."))
                 } else {
                     Result.failure(error)
                 }
@@ -57,6 +55,8 @@ class TeacherRepository(
             val body = response.body()
             if (response.isSuccessful && body != null) Result.success(body)
             else Result.failure(Exception(errorMessage(response)))
+        } catch (e: IOException) {
+            Result.failure(Exception("Cannot reach server. Check Wi-Fi and backend."))
         } catch (e: Exception) {
             Result.failure(e)
         }
