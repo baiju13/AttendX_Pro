@@ -1,0 +1,163 @@
+package com.baiju13.attendx.ui
+
+import androidx.lifecycle.ViewModel
+import androidx.lifecycle.viewModelScope
+import com.baiju13.attendx.data.AttendanceRecordResponse
+import com.baiju13.attendx.data.ClassResponse
+import com.baiju13.attendx.data.RosterEntryResponse
+import com.baiju13.attendx.data.SessionResponse
+import com.baiju13.attendx.data.TeacherRepository
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.isActive
+import kotlinx.coroutines.launch
+import java.time.Instant
+
+data class TeacherUiState(
+    val loading: Boolean = false,
+    val error: String? = null,
+    val classes: List<ClassResponse> = emptyList(),
+    val startingClassId: String? = null,
+    val session: SessionResponse? = null,
+    val qrToken: String? = null,
+    val qrSecondsLeft: Int = 0,
+    val records: List<AttendanceRecordResponse> = emptyList(),
+    val roster: List<RosterEntryResponse> = emptyList(),
+    val rosterClass: ClassResponse? = null,
+    val rosterLoading: Boolean = false,
+    val message: String? = null
+)
+
+class TeacherViewModel(private val repository: TeacherRepository) : ViewModel() {
+
+    private val _state = MutableStateFlow(TeacherUiState())
+    val state: StateFlow<TeacherUiState> = _state
+    private var qrJob: Job? = null
+    private var recordsJob: Job? = null
+
+    fun load() {
+        if (_state.value.loading) return
+        _state.value = _state.value.copy(loading = true, error = null)
+        viewModelScope.launch {
+            repository.classes()
+                .onSuccess { classes ->
+                    _state.value = _state.value.copy(loading = false, classes = classes)
+                    if (_state.value.session == null) {
+                        for (cls in classes) {
+                            val active = repository.sessions(cls.id).getOrNull()?.firstOrNull { it.active }
+                            if (active != null) {
+                                _state.value = _state.value.copy(session = active, message = "Resumed active session")
+                                startPolling(active.id)
+                                break
+                            }
+                        }
+                    }
+                }
+                .onFailure { _state.value = _state.value.copy(loading = false, error = it.message) }
+        }
+    }
+
+    fun startSession(cls: ClassResponse, latitude: Double, longitude: Double, radiusM: Int) {
+        if (_state.value.startingClassId != null) return
+        _state.value = _state.value.copy(startingClassId = cls.id, error = null)
+        viewModelScope.launch {
+            repository.startSession(cls.id, latitude, longitude, radiusM)
+                .onSuccess { session ->
+                    _state.value = _state.value.copy(
+                        startingClassId = null, session = session,
+                        qrToken = null, records = emptyList(), message = null
+                    )
+                    startPolling(session.id)
+                }
+                .onFailure {
+                    _state.value = _state.value.copy(startingClassId = null, error = it.message)
+                }
+        }
+    }
+
+    fun endSession() {
+        val session = _state.value.session ?: return
+        viewModelScope.launch {
+            repository.endSession(session.id)
+                .onSuccess {
+                    stopPolling()
+                    _state.value = _state.value.copy(
+                        session = null, qrToken = null, qrSecondsLeft = 0,
+                        records = emptyList(), message = "Session ended. ${session.subjectCode}"
+                    )
+                }
+                .onFailure { _state.value = _state.value.copy(error = it.message) }
+        }
+    }
+
+    fun loadRoster(cls: ClassResponse) {
+        _state.value = _state.value.copy(rosterClass = cls, rosterLoading = true, roster = emptyList())
+        viewModelScope.launch {
+            repository.roster(cls.id)
+                .onSuccess { _state.value = _state.value.copy(rosterLoading = false, roster = it) }
+                .onFailure { _state.value = _state.value.copy(rosterLoading = false, error = it.message) }
+        }
+    }
+
+    fun closeRoster() {
+        _state.value = _state.value.copy(rosterClass = null, roster = emptyList())
+    }
+
+    fun manualMark(studentId: String, status: String) {
+        val session = _state.value.session ?: return
+        viewModelScope.launch {
+            repository.manualMark(session.id, studentId, status)
+                .onSuccess { refreshRecords(session.id) }
+                .onFailure { _state.value = _state.value.copy(error = it.message) }
+        }
+    }
+
+    fun clearMessage() { _state.value = _state.value.copy(message = null, error = null) }
+
+    private fun startPolling(sessionId: String) {
+        stopPolling()
+        qrJob = viewModelScope.launch {
+            while (isActive) {
+                val result = repository.qrToken(sessionId)
+                val waitMs = result.fold(
+                    onSuccess = { qr ->
+                        _state.value = _state.value.copy(qrToken = qr.qrToken)
+                        val expiry = try { Instant.parse(qr.expiresAt).toEpochMilli() } catch (e: Exception) { 0L }
+                        val left = expiry - System.currentTimeMillis()
+                        if (left in 1000..120000) left else 20000L
+                    },
+                    onFailure = { 5000L }
+                )
+                var remaining = waitMs
+                while (remaining > 0 && isActive) {
+                    _state.value = _state.value.copy(qrSecondsLeft = (remaining / 1000).toInt() + 1)
+                    delay(500)
+                    remaining -= 500
+                }
+            }
+        }
+        recordsJob = viewModelScope.launch {
+            while (isActive) {
+                refreshRecords(sessionId)
+                delay(5000)
+            }
+        }
+    }
+
+    private suspend fun refreshRecords(sessionId: String) {
+        repository.records(sessionId).onSuccess {
+            if (_state.value.session?.id == sessionId)
+                _state.value = _state.value.copy(records = it)
+        }
+    }
+
+    private fun stopPolling() {
+        qrJob?.cancel(); recordsJob?.cancel()
+        qrJob = null; recordsJob = null
+    }
+
+    override fun onCleared() { stopPolling() }
+}
+

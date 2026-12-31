@@ -18,11 +18,14 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import com.baiju13.attendx.data.ApiClient
 import com.baiju13.attendx.data.AuthRepository
 import com.baiju13.attendx.data.StudentRepository
+import com.baiju13.attendx.data.TeacherRepository
 import com.baiju13.attendx.data.TokenStore
 import com.baiju13.attendx.ui.AuthViewModel
 import com.baiju13.attendx.ui.HomeScreen
 import com.baiju13.attendx.ui.LoginScreen
 import com.baiju13.attendx.ui.StudentViewModel
+import com.baiju13.attendx.ui.TeacherHomeScreen
+import com.baiju13.attendx.ui.TeacherViewModel
 import com.baiju13.attendx.ui.deviceId
 import com.baiju13.attendx.ui.theme.AttendXProTheme
 
@@ -35,6 +38,7 @@ class MainActivity : ComponentActivity() {
         val api = ApiClient.create(tokenStore)
         val authRepository = AuthRepository(api, tokenStore)
         val studentRepository = StudentRepository(api)
+        val teacherRepository = TeacherRepository(api)
 
         val authFactory = object : ViewModelProvider.Factory {
             @Suppress("UNCHECKED_CAST")
@@ -47,23 +51,44 @@ class MainActivity : ComponentActivity() {
                 StudentViewModel(studentRepository) as T
         }
 
+        val teacherFactory = object : ViewModelProvider.Factory {
+            @Suppress("UNCHECKED_CAST")
+            override fun <T : ViewModel> create(modelClass: Class<T>): T =
+                TeacherViewModel(teacherRepository) as T
+        }
+
         setContent {
             AttendXProTheme {
                 val authViewModel: AuthViewModel = viewModel(factory = authFactory)
                 val studentViewModel: StudentViewModel = viewModel(factory = studentFactory)
                 val state by authViewModel.state.collectAsState()
                 val studentState by studentViewModel.state.collectAsState()
+                val teacherViewModel: TeacherViewModel = viewModel(factory = teacherFactory)
+                val teacherState by teacherViewModel.state.collectAsState()
 
                 LaunchedEffect(state.loggedIn) {
                     if (state.loggedIn && state.me?.role == "STUDENT") {
                         studentViewModel.ensureDevice(deviceId(applicationContext))
                         studentViewModel.load()
                     }
+                    if (state.loggedIn && state.me?.role == "TEACHER") teacherViewModel.load()
                 }
 
                 Scaffold(modifier = Modifier.fillMaxSize()) { innerPadding ->
                     Box(Modifier.padding(innerPadding)) {
-                        if (state.loggedIn) {
+                        if (state.loggedIn && state.me?.role == "TEACHER") {
+                            TeacherHomeScreen(
+                                name = state.me?.fullName ?: state.me?.email ?: "",
+                                teacher = teacherState,
+                                onRefresh = { teacherViewModel.load() },
+                                onLogout = { authViewModel.logout() },
+                                onStart = { cls, lat, lng, r -> teacherViewModel.startSession(cls, lat, lng, r) },
+                                onEnd = { teacherViewModel.endSession() },
+                                onRoster = { teacherViewModel.loadRoster(it) },
+                                onCloseRoster = { teacherViewModel.closeRoster() },
+                                onClearMessage = { teacherViewModel.clearMessage() }
+                            )
+                        } else if (state.loggedIn) {
                             HomeScreen(
                                 state = state,
                                 student = studentState,
@@ -82,4 +107,5 @@ class MainActivity : ComponentActivity() {
         }
     }
 }
+
 

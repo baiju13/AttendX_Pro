@@ -17,7 +17,15 @@ plugins {
 dependencyResolutionManagement {
     repositoriesMode.set(RepositoriesMode.FAIL_ON_PROJECT_REPOS)
     repositories {
-        google()
+        google {
+            content {
+                includeGroupByRegex("com\\.android.*")
+                includeGroupByRegex("com\\.google\\.android.*")
+                includeGroupByRegex("com\\.google\\.mlkit.*")
+                includeGroupByRegex("com\\.google\\.firebase.*")
+                includeGroupByRegex("androidx.*")
+            }
+        }
         mavenCentral()
     }
 }
@@ -25,3 +33,4 @@ dependencyResolutionManagement {
 rootProject.name = "AttendX Pro"
 include(":app")
  
+

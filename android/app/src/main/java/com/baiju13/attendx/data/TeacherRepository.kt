@@ -1,0 +1,56 @@
+package com.baiju13.attendx.data
+
+import org.json.JSONObject
+import retrofit2.Response
+
+class TeacherRepository(private val api: ApiService) {
+
+    suspend fun classes(): Result<List<ClassResponse>> =
+        call { api.teacherClasses() }
+
+    suspend fun startSession(classId: String, latitude: Double, longitude: Double, radiusM: Int): Result<SessionResponse> =
+        call { api.startSession(classId, StartSessionRequest(latitude, longitude, radiusM)) }
+
+    suspend fun endSession(sessionId: String): Result<SessionResponse> =
+        call { api.endSession(sessionId) }
+
+    suspend fun qrToken(sessionId: String): Result<QrTokenResponse> =
+        call { api.qrToken(sessionId) }
+
+    suspend fun records(sessionId: String): Result<List<AttendanceRecordResponse>> =
+        call { api.sessionRecords(sessionId) }
+
+    suspend fun manualMark(sessionId: String, studentId: String, status: String): Result<AttendanceRecordResponse> =
+        call { api.manualMark(sessionId, ManualMarkRequest(studentId, status)) }
+
+    suspend fun sessions(classId: String): Result<List<SessionResponse>> =
+        call { api.classSessions(classId) }
+
+    suspend fun roster(classId: String): Result<List<RosterEntryResponse>> =
+        call { api.roster(classId) }
+
+    private suspend fun <T> call(block: suspend () -> Response<T>): Result<T> {
+        return try {
+            val response = block()
+            val body = response.body()
+            if (response.isSuccessful && body != null) Result.success(body)
+            else Result.failure(Exception(errorMessage(response)))
+        } catch (e: Exception) {
+            Result.failure(e)
+        }
+    }
+
+    private fun errorMessage(response: Response<*>): String {
+        val raw = try { response.errorBody()?.string() } catch (e: Exception) { null }
+        if (!raw.isNullOrBlank()) {
+            try {
+                val json = JSONObject(raw)
+                json.optString("message").takeIf { it.isNotBlank() }?.let { return it }
+                json.optString("error").takeIf { it.isNotBlank() }?.let { return it }
+            } catch (e: Exception) {
+                return raw
+            }
+        }
+        return "Request failed (${response.code()})"
+    }
+}

@@ -33,4 +33,29 @@ interface ApiService {
 
     @POST("api/student/attendance/mark")
     suspend fun markAttendance(@Body request: MarkAttendanceRequest): Response<AttendanceRecordResponse>
+
+    @GET("api/teacher/classes")
+    suspend fun teacherClasses(): Response<List<ClassResponse>>
+
+    @POST("api/teacher/classes/{classId}/sessions")
+    suspend fun startSession(@Path("classId") classId: String, @Body request: StartSessionRequest): Response<SessionResponse>
+
+    @POST("api/teacher/sessions/{sessionId}/end")
+    suspend fun endSession(@Path("sessionId") sessionId: String): Response<SessionResponse>
+
+    @GET("api/teacher/sessions/{sessionId}/qr-token")
+    suspend fun qrToken(@Path("sessionId") sessionId: String): Response<QrTokenResponse>
+
+    @GET("api/teacher/sessions/{sessionId}/records")
+    suspend fun sessionRecords(@Path("sessionId") sessionId: String): Response<List<AttendanceRecordResponse>>
+
+    @POST("api/teacher/sessions/{sessionId}/manual-mark")
+    suspend fun manualMark(@Path("sessionId") sessionId: String, @Body request: ManualMarkRequest): Response<AttendanceRecordResponse>
+
+
+    @GET("api/teacher/classes/{classId}/sessions")
+    suspend fun classSessions(@Path("classId") classId: String): Response<List<SessionResponse>>
+    @GET("api/teacher/classes/{classId}/roster")
+    suspend fun roster(@Path("classId") classId: String): Response<List<RosterEntryResponse>>
 }
+
