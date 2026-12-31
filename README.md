@@ -9,8 +9,7 @@ Manual attendance is slow and proxy attendance is common. AttendX Pro lets a tea
 ## Components
 
 - `backend/` - Spring Boot REST API with PostgreSQL and JWT authentication (implemented)
-- `android/` - Kotlin, Jetpack Compose app for students and teachers (planned)
-- `frontend/` - React admin dashboard (planned)
+- `android/` - Kotlin + Jetpack Compose app for students and teachers, with CameraX QR scanning and device binding
 - `docs/` - Architecture and design documents
 
 ## Key design decisions
@@ -39,3 +38,11 @@ Create the database and application user:
 CREATE DATABASE attendx_pro;
 CREATE USER attendx_app WITH PASSWORD 'choose_a_password';
 GRANT ALL PRIVILEGES ON DATABASE attendx_pro TO attendx_app;
+
+## Live demo
+
+Backend: https://attendx-backend-yuq3.onrender.com (free tier, first request may take ~50s to wake)
+
+- Teacher: teacher1@attendx.com / password123
+- Student: test1@attendx.com / password123 (binds to first device; admin reset needed to switch)
+
