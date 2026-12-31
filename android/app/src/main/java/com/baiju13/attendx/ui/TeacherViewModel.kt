@@ -24,6 +24,7 @@ data class TeacherUiState(
     val qrToken: String? = null,
     val qrSecondsLeft: Int = 0,
     val records: List<AttendanceRecordResponse> = emptyList(),
+    val sessionRoster: List<RosterEntryResponse> = emptyList(),
     val roster: List<RosterEntryResponse> = emptyList(),
     val rosterClass: ClassResponse? = null,
     val rosterLoading: Boolean = false,
@@ -49,6 +50,7 @@ class TeacherViewModel(private val repository: TeacherRepository) : ViewModel() 
                             val active = repository.sessions(cls.id).getOrNull()?.firstOrNull { it.active }
                             if (active != null) {
                                 _state.value = _state.value.copy(session = active, message = "Resumed active session")
+                                loadSessionRoster(active.classId)
                                 startPolling(active.id)
                                 break
                             }
@@ -69,6 +71,7 @@ class TeacherViewModel(private val repository: TeacherRepository) : ViewModel() 
                         startingClassId = null, session = session,
                         qrToken = null, records = emptyList(), message = null
                     )
+                    loadSessionRoster(session.classId)
                     startPolling(session.id)
                 }
                 .onFailure {
@@ -85,7 +88,7 @@ class TeacherViewModel(private val repository: TeacherRepository) : ViewModel() 
                     stopPolling()
                     _state.value = _state.value.copy(
                         session = null, qrToken = null, qrSecondsLeft = 0,
-                        records = emptyList(), message = "Session ended. ${session.subjectCode}"
+                        records = emptyList(), sessionRoster = emptyList(), message = "Session ended. ${session.subjectCode}"
                     )
                 }
                 .onFailure { _state.value = _state.value.copy(error = it.message) }
@@ -103,6 +106,13 @@ class TeacherViewModel(private val repository: TeacherRepository) : ViewModel() 
 
     fun closeRoster() {
         _state.value = _state.value.copy(rosterClass = null, roster = emptyList())
+    }
+
+    private fun loadSessionRoster(classId: String) {
+        viewModelScope.launch {
+            repository.roster(classId)
+                .onSuccess { _state.value = _state.value.copy(sessionRoster = it) }
+        }
     }
 
     fun manualMark(studentId: String, status: String) {

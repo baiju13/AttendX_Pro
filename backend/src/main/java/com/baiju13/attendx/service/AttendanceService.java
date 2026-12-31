@@ -274,7 +274,7 @@ public class AttendanceService {
     }
 
     private AttendanceRecordResponse toRecordResponse(AttendanceRecord r) {
-        return new AttendanceRecordResponse(r.getId(), r.getSession().getId(),
+        return new AttendanceRecordResponse(r.getId(), r.getSession().getId(), r.getStudent().getId(),
                 r.getSession().getAcademicClass().getSubject().getCode(),
                 r.getStudent().getFullName(), r.getStudent().getRollNumber(),
                 r.getStatus().name(), r.getSource().name(), r.getMarkedAt());

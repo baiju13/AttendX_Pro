@@ -23,6 +23,7 @@ data class AttendanceSummaryResponse(
 data class AttendanceRecordResponse(
     val id: String,
     val sessionId: String,
+    val studentId: String,
     val subjectCode: String,
     val studentName: String?,
     val rollNumber: String?,

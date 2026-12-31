@@ -66,7 +66,8 @@ fun TeacherHomeScreen(
     onEnd: () -> Unit,
     onRoster: (ClassResponse) -> Unit,
     onCloseRoster: () -> Unit,
-    onClearMessage: () -> Unit
+    onClearMessage: () -> Unit,
+    onManualMark: (String, String) -> Unit
 ) {
     val context = LocalContext.current
     var radius by remember { mutableIntStateOf(100) }
@@ -174,7 +175,29 @@ fun TeacherHomeScreen(
                             Text(record.studentName ?: "Student", style = MaterialTheme.typography.titleSmall)
                             Text("${record.rollNumber ?: ""} | ${formatMarkedAt(record.markedAt)}", style = MaterialTheme.typography.bodySmall)
                         }
-                        Text(record.status, color = if (record.status == "PRESENT") Color(0xFF2E7D32) else MaterialTheme.colorScheme.error)
+                        Column(horizontalAlignment = Alignment.End) {
+                            Text(record.status, color = if (record.status == "PRESENT") Color(0xFF2E7D32) else MaterialTheme.colorScheme.error)
+                            TextButton(onClick = { onManualMark(record.studentId, if (record.status == "PRESENT") "ABSENT" else "PRESENT") }) {
+                                Text(if (record.status == "PRESENT") "Mark Absent" else "Mark Present")
+                            }
+                        }
+                    }
+                }
+            }
+            val unmarked = teacher.sessionRoster.filter { entry -> teacher.records.none { it.studentId == entry.studentId } }
+            item {
+                Spacer(Modifier.height(8.dp))
+                Text("Not Marked (${unmarked.size})", style = MaterialTheme.typography.titleMedium)
+                if (unmarked.isEmpty()) Text("All students marked.", style = MaterialTheme.typography.bodyMedium)
+            }
+            items(unmarked) { entry ->
+                Card(Modifier.fillMaxWidth()) {
+                    Row(Modifier.fillMaxWidth().padding(16.dp), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+                        Column {
+                            Text(entry.fullName, style = MaterialTheme.typography.titleSmall)
+                            Text(entry.rollNumber ?: "", style = MaterialTheme.typography.bodySmall)
+                        }
+                        Button(onClick = { onManualMark(entry.studentId, "PRESENT") }) { Text("Present") }
                     }
                 }
             }
