@@ -16,6 +16,12 @@ import kotlinx.coroutines.launch
 import java.time.Instant
 
 data class TeacherUiState(
+    val historyClass: ClassResponse? = null,
+    val historySessions: List<SessionResponse> = emptyList(),
+    val historyLoading: Boolean = false,
+    val editSession: SessionResponse? = null,
+    val editRecords: List<AttendanceRecordResponse> = emptyList(),
+    val editRoster: List<RosterEntryResponse> = emptyList(),
     val loading: Boolean = false,
     val error: String? = null,
     val classes: List<ClassResponse> = emptyList(),
@@ -106,6 +112,46 @@ class TeacherViewModel(private val repository: TeacherRepository) : ViewModel() 
 
     fun closeRoster() {
         _state.value = _state.value.copy(rosterClass = null, roster = emptyList())
+    }
+
+    fun loadHistory(cls: ClassResponse) {
+        _state.value = _state.value.copy(historyClass = cls, historyLoading = true, historySessions = emptyList())
+        viewModelScope.launch {
+            repository.sessions(cls.id)
+                .onSuccess { _state.value = _state.value.copy(historyLoading = false, historySessions = it) }
+                .onFailure { _state.value = _state.value.copy(historyLoading = false, error = it.message) }
+        }
+    }
+
+    fun closeHistory() {
+        _state.value = _state.value.copy(historyClass = null, historySessions = emptyList(), editSession = null)
+    }
+
+    fun openSessionEdit(session: SessionResponse) {
+        _state.value = _state.value.copy(editSession = session, editRecords = emptyList(), editRoster = emptyList())
+        viewModelScope.launch {
+            repository.records(session.id)
+                .onSuccess { _state.value = _state.value.copy(editRecords = it) }
+                .onFailure { _state.value = _state.value.copy(error = it.message) }
+            repository.roster(session.classId)
+                .onSuccess { _state.value = _state.value.copy(editRoster = it) }
+        }
+    }
+
+    fun closeSessionEdit() {
+        _state.value = _state.value.copy(editSession = null, editRecords = emptyList(), editRoster = emptyList())
+    }
+
+    fun manualMarkPast(studentId: String, status: String) {
+        val session = _state.value.editSession ?: return
+        viewModelScope.launch {
+            repository.manualMark(session.id, studentId, status)
+                .onSuccess {
+                    repository.records(session.id)
+                        .onSuccess { recs -> _state.value = _state.value.copy(editRecords = recs) }
+                }
+                .onFailure { _state.value = _state.value.copy(error = it.message) }
+        }
     }
 
     private fun loadSessionRoster(classId: String) {

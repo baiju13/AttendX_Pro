@@ -24,6 +24,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import androidx.core.content.ContextCompat
 import com.baiju13.attendx.data.ClassResponse
+import com.baiju13.attendx.data.SessionResponse
 import com.google.zxing.BarcodeFormat
 import com.google.zxing.qrcode.QRCodeWriter
 
@@ -67,7 +68,12 @@ fun TeacherHomeScreen(
     onRoster: (ClassResponse) -> Unit,
     onCloseRoster: () -> Unit,
     onClearMessage: () -> Unit,
-    onManualMark: (String, String) -> Unit
+    onManualMark: (String, String) -> Unit,
+    onHistory: (ClassResponse) -> Unit,
+    onCloseHistory: () -> Unit,
+    onOpenSessionEdit: (SessionResponse) -> Unit,
+    onCloseSessionEdit: () -> Unit,
+    onManualMarkPast: (String, String) -> Unit
 ) {
     val context = LocalContext.current
     var radius by remember { mutableIntStateOf(100) }
@@ -148,6 +154,60 @@ fun TeacherHomeScreen(
             },
 
             confirmButton = { TextButton(onClick = onCloseRoster) { Text("Close") } }
+        )
+    }
+
+    if (teacher.historyClass != null && teacher.editSession == null) {
+        AlertDialog(
+            onDismissRequest = onCloseHistory,
+            title = { Text("Sessions: ${teacher.historyClass.subjectCode} ${teacher.historyClass.section}") },
+            text = {
+                if (teacher.historyLoading) CircularProgressIndicator()
+                else if (teacher.historySessions.isEmpty()) Text("No sessions yet.")
+                else LazyColumn(Modifier.heightIn(max = 420.dp)) {
+                    items(teacher.historySessions) { s ->
+                        Row(Modifier.fillMaxWidth().padding(vertical = 6.dp),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically) {
+                            Column {
+                                Text(s.startedAt?.take(16)?.replace("T", " ") ?: "-", style = MaterialTheme.typography.bodyMedium)
+                                Text(if (s.active) "Active" else "Ended", style = MaterialTheme.typography.bodySmall)
+                            }
+                            TextButton(onClick = { onOpenSessionEdit(s) }) { Text("Edit") }
+                        }
+                    }
+                }
+            },
+            confirmButton = { TextButton(onClick = onCloseHistory) { Text("Close") } }
+        )
+    }
+
+    if (teacher.editSession != null) {
+        AlertDialog(
+            onDismissRequest = onCloseSessionEdit,
+            title = { Text("Edit: ${teacher.editSession.subjectCode} ${teacher.editSession.startedAt?.take(10) ?: ""}") },
+            text = {
+                if (teacher.editRoster.isEmpty()) CircularProgressIndicator()
+                else LazyColumn(Modifier.heightIn(max = 420.dp)) {
+                    items(teacher.editRoster) { entry ->
+                        val status = teacher.editRecords.firstOrNull { it.studentId == entry.studentId }?.status
+                        Row(Modifier.fillMaxWidth().padding(vertical = 6.dp),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically) {
+                            Column {
+                                Text(entry.fullName, style = MaterialTheme.typography.bodyMedium)
+                                Text("${entry.rollNumber ?: "-"} | ${status ?: "NOT MARKED"}", style = MaterialTheme.typography.bodySmall)
+                            }
+                            if (status == "PRESENT" || status == "LATE") {
+                                TextButton(onClick = { onManualMarkPast(entry.studentId, "ABSENT") }) { Text("Absent") }
+                            } else {
+                                TextButton(onClick = { onManualMarkPast(entry.studentId, "PRESENT") }) { Text("Present") }
+                            }
+                        }
+                    }
+                }
+            },
+            confirmButton = { TextButton(onClick = onCloseSessionEdit) { Text("Done") } }
         )
     }
 
@@ -261,6 +321,7 @@ fun TeacherHomeScreen(
                                 Text(if (teacher.startingClassId == cls.id) "Starting..." else "Start Session")
                             }
                             OutlinedButton(onClick = { onRoster(cls) }) { Text("Roster") }
+                            OutlinedButton(onClick = { onHistory(cls) }) { Text("History") }
                         }
                     }
                 }

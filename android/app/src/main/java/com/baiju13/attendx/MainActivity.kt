@@ -87,8 +87,15 @@ class MainActivity : ComponentActivity() {
                                 onRoster = { teacherViewModel.loadRoster(it) },
                                 onCloseRoster = { teacherViewModel.closeRoster() },
                                 onClearMessage = { teacherViewModel.clearMessage() },
-                                onManualMark = { id, status -> teacherViewModel.manualMark(id, status) }
+                                onManualMark = { id, status -> teacherViewModel.manualMark(id, status) },
+                                onHistory = { teacherViewModel.loadHistory(it) },
+                                onCloseHistory = { teacherViewModel.closeHistory() },
+                                onOpenSessionEdit = { teacherViewModel.openSessionEdit(it) },
+                                onCloseSessionEdit = { teacherViewModel.closeSessionEdit() },
+                                onManualMarkPast = { id, status -> teacherViewModel.manualMarkPast(id, status) }
                             )
+
+
                         } else if (state.loggedIn) {
                             HomeScreen(
                                 state = state,
