@@ -29,6 +29,14 @@ import kotlinx.coroutines.flow.first
             return Result.success(pairs)
         }
 
+        suspend fun cachedClasses(): List<Pair<ClassResponse, AttendanceSummaryResponse?>> {
+            val cached = classDao.observeClasses().first()
+            val summaries = classDao.summaries().associateBy { it.classId }
+            return cached.map { it.toResponse() to summaries[it.id]?.toResponse() }
+        }
+
+        suspend fun cachedHistory(): List<AttendanceRecordResponse> =
+            classDao.history().map { it.toResponse() }
         suspend fun history(): Result<List<AttendanceRecordResponse>> {
             val result = call { api.attendanceHistory() }
             return result.fold(

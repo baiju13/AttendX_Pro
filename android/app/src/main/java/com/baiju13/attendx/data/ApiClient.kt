@@ -92,7 +92,8 @@ object ApiClient {
             .addInterceptor(authInterceptor)
             .authenticator(authenticator)
             .addInterceptor(logging)
-            .connectTimeout(15, TimeUnit.SECONDS)
+            .connectTimeout(3, TimeUnit.SECONDS)
+            .retryOnConnectionFailure(false)
             .readTimeout(15, TimeUnit.SECONDS)
             .build()
 

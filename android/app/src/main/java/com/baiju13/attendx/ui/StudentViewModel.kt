@@ -9,6 +9,7 @@ import com.baiju13.attendx.data.StudentRepository
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.async
 
 data class StudentUiState(
     val loading: Boolean = false,
@@ -29,14 +30,24 @@ class StudentViewModel(private val repository: StudentRepository) : ViewModel() 
         if (_state.value.loading) return
         _state.value = _state.value.copy(loading = true, error = null)
         viewModelScope.launch {
-            val classesResult = repository.classesWithSummary()
-            val historyResult = repository.history()
+            val cachedClasses = repository.cachedClasses()
+            val cachedHistory = repository.cachedHistory()
+            if (cachedClasses.isNotEmpty() || cachedHistory.isNotEmpty()) {
+                _state.value = _state.value.copy(
+                    classes = cachedClasses,
+                    history = cachedHistory
+                )
+            }
+            val classesDeferred = async { repository.classesWithSummary() }
+            val historyDeferred = async { repository.history() }
+            val classesResult = classesDeferred.await()
+            val historyResult = historyDeferred.await()
             _state.value = _state.value.copy(
                 loading = false,
                 error = classesResult.exceptionOrNull()?.message
                     ?: historyResult.exceptionOrNull()?.message,
-                classes = classesResult.getOrDefault(emptyList()),
-                history = historyResult.getOrDefault(emptyList())
+                classes = classesResult.getOrDefault(cachedClasses),
+                history = historyResult.getOrDefault(cachedHistory)
             )
         }
     }
