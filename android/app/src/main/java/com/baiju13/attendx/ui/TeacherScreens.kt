@@ -235,7 +235,7 @@ fun TeacherHomeScreen(
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Text("My Classes", style = MaterialTheme.typography.titleMedium)
                     Spacer(Modifier.width(12.dp))
-                    TextButton(onClick = onRefresh, enabled = !teacher.loading) { Text("Refresh") }
+                    TextButton(onClick = { localError = null; onRefresh() }, enabled = !teacher.loading) { Text("Refresh") }
                     if (teacher.loading || locating) CircularProgressIndicator(Modifier.size(18.dp))
                 }
                 Text("Session radius", style = MaterialTheme.typography.bodySmall)
