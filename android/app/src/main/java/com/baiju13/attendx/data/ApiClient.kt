@@ -17,7 +17,7 @@ import java.util.concurrent.TimeUnit
 
 object ApiClient {
 
-    private const val BASE_URL = "http://127.0.0.1:8080/"
+    private const val BASE_URL = "https://attendx-backend-yuq3.onrender.com/"
 
     fun create(tokenStore: TokenStore): ApiService {
         val authInterceptor = Interceptor { chain ->
