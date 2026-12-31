@@ -1,0 +1,49 @@
+package com.baiju13.attendx.data
+
+import org.json.JSONObject
+import retrofit2.Response
+
+class StudentRepository(private val api: ApiService) {
+
+    suspend fun classesWithSummary(): Result<List<Pair<ClassResponse, AttendanceSummaryResponse?>>> {
+        val classesResult = call { api.myClasses() }
+        val classes = classesResult.getOrElse { return Result.failure(it) }
+        return Result.success(classes.map { cls ->
+            cls to call { api.classSummary(cls.id) }.getOrNull()
+        })
+    }
+
+    suspend fun history(): Result<List<AttendanceRecordResponse>> =
+        call { api.attendanceHistory() }
+
+    suspend fun registerDevice(deviceId: String): Result<DeviceResponse> =
+        call { api.registerDevice(RegisterDeviceRequest(deviceId)) }
+
+    suspend fun mark(token: String, latitude: Double, longitude: Double, deviceId: String): Result<AttendanceRecordResponse> =
+        call { api.markAttendance(MarkAttendanceRequest(token.trim(), latitude, longitude, deviceId)) }
+
+    private suspend fun <T> call(block: suspend () -> Response<T>): Result<T> {
+        return try {
+            val response = block()
+            val body = response.body()
+            if (response.isSuccessful && body != null) Result.success(body)
+            else Result.failure(Exception(errorMessage(response)))
+        } catch (e: Exception) {
+            Result.failure(e)
+        }
+    }
+
+    private fun errorMessage(response: Response<*>): String {
+        val raw = try { response.errorBody()?.string() } catch (e: Exception) { null }
+        if (!raw.isNullOrBlank()) {
+            try {
+                val json = JSONObject(raw)
+                json.optString("message").takeIf { it.isNotBlank() }?.let { return it }
+                json.optString("error").takeIf { it.isNotBlank() }?.let { return it }
+            } catch (e: Exception) {
+                return raw
+            }
+        }
+        return "Request failed (${response.code()})"
+    }
+}

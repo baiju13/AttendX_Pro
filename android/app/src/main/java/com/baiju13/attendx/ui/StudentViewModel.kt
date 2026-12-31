@@ -1,0 +1,73 @@
+package com.baiju13.attendx.ui
+
+import androidx.lifecycle.ViewModel
+import androidx.lifecycle.viewModelScope
+import com.baiju13.attendx.data.AttendanceRecordResponse
+import com.baiju13.attendx.data.AttendanceSummaryResponse
+import com.baiju13.attendx.data.ClassResponse
+import com.baiju13.attendx.data.StudentRepository
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.launch
+
+data class StudentUiState(
+    val loading: Boolean = false,
+    val error: String? = null,
+    val classes: List<Pair<ClassResponse, AttendanceSummaryResponse?>> = emptyList(),
+    val history: List<AttendanceRecordResponse> = emptyList(),
+    val marking: Boolean = false,
+    val markMessage: String? = null,
+    val deviceError: String? = null
+)
+
+class StudentViewModel(private val repository: StudentRepository) : ViewModel() {
+
+    private val _state = MutableStateFlow(StudentUiState())
+    val state: StateFlow<StudentUiState> = _state
+
+    fun load() {
+        if (_state.value.loading) return
+        _state.value = _state.value.copy(loading = true, error = null)
+        viewModelScope.launch {
+            val classesResult = repository.classesWithSummary()
+            val historyResult = repository.history()
+            _state.value = _state.value.copy(
+                loading = false,
+                error = classesResult.exceptionOrNull()?.message
+                    ?: historyResult.exceptionOrNull()?.message,
+                classes = classesResult.getOrDefault(emptyList()),
+                history = historyResult.getOrDefault(emptyList())
+            )
+        }
+    }
+
+    fun ensureDevice(deviceId: String) {
+        viewModelScope.launch {
+            repository.registerDevice(deviceId).onFailure { e ->
+                _state.value = _state.value.copy(deviceError = e.message)
+            }
+        }
+    }
+
+    fun mark(token: String, latitude: Double, longitude: Double, deviceId: String) {
+        if (_state.value.marking) return
+        _state.value = _state.value.copy(marking = true, markMessage = null)
+        viewModelScope.launch {
+            repository.mark(token, latitude, longitude, deviceId)
+                .onSuccess { record ->
+                    _state.value = _state.value.copy(
+                        marking = false,
+                        markMessage = "Marked ${record.status} for ${record.subjectCode}"
+                    )
+                    load()
+                }
+                .onFailure { e ->
+                    _state.value = _state.value.copy(marking = false, markMessage = e.message)
+                }
+        }
+    }
+
+    fun clearMarkMessage() {
+        _state.value = _state.value.copy(markMessage = null)
+    }
+}
