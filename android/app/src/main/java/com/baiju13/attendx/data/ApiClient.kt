@@ -1,7 +1,15 @@
 package com.baiju13.attendx.data
 
+import com.google.gson.Gson
+import kotlinx.coroutines.runBlocking
+import okhttp3.Authenticator
 import okhttp3.Interceptor
+import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.OkHttpClient
+import okhttp3.Request
+import okhttp3.RequestBody.Companion.toRequestBody
+import okhttp3.Response
+import okhttp3.Route
 import okhttp3.logging.HttpLoggingInterceptor
 import retrofit2.Retrofit
 import retrofit2.converter.gson.GsonConverterFactory
@@ -9,8 +17,6 @@ import java.util.concurrent.TimeUnit
 
 object ApiClient {
 
-    // 127.0.0.1 is the host machine as seen from the Android emulator.
-    // For a physical phone on same Wi-Fi, use your PC LAN IP instead.
     private const val BASE_URL = "http://127.0.0.1:8080/"
 
     fun create(tokenStore: TokenStore): ApiService {
@@ -25,12 +31,59 @@ object ApiClient {
             chain.proceed(builder.build())
         }
 
+        val authenticator = object : Authenticator {
+            override fun authenticate(route: Route?, response: Response): Request? {
+                if (response.request.url.encodedPath.contains("/api/auth/")) return null
+                if (responseCount(response) >= 2) return null
+                synchronized(this) {
+                    val failedToken = response.request.header("Authorization")
+                        ?.removePrefix("Bearer ")
+                    val currentToken = tokenStore.cachedAccessToken
+                    if (currentToken != null && currentToken != failedToken) {
+                        return response.request.newBuilder()
+                            .header("Authorization", "Bearer $currentToken")
+                            .build()
+                    }
+                    val refreshToken = tokenStore.cachedRefreshToken ?: return null
+                    val body = Gson().toJson(RefreshRequest(refreshToken))
+                        .toRequestBody("application/json".toMediaType())
+                    val refreshRequest = Request.Builder()
+                        .url(BASE_URL + "api/auth/refresh")
+                        .post(body)
+                        .build()
+                    val refreshResponse = OkHttpClient().newCall(refreshRequest).execute()
+                    if (!refreshResponse.isSuccessful) {
+                        runBlocking { tokenStore.clear() }
+                        return null
+                    }
+                    val login = Gson().fromJson(
+                        refreshResponse.body?.string(), LoginResponse::class.java
+                    ) ?: return null
+                    runBlocking { tokenStore.save(login) }
+                    return response.request.newBuilder()
+                        .header("Authorization", "Bearer ${login.accessToken}")
+                        .build()
+                }
+            }
+
+            private fun responseCount(response: Response): Int {
+                var count = 1
+                var prior = response.priorResponse
+                while (prior != null) {
+                    count++
+                    prior = prior.priorResponse
+                }
+                return count
+            }
+        }
+
         val logging = HttpLoggingInterceptor().apply {
             level = HttpLoggingInterceptor.Level.BASIC
         }
 
         val client = OkHttpClient.Builder()
             .addInterceptor(authInterceptor)
+            .authenticator(authenticator)
             .addInterceptor(logging)
             .connectTimeout(15, TimeUnit.SECONDS)
             .readTimeout(15, TimeUnit.SECONDS)
@@ -44,5 +97,3 @@ object ApiClient {
             .create(ApiService::class.java)
     }
 }
-
-
