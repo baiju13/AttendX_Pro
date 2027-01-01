@@ -52,7 +52,7 @@ Manual attendance is slow and proxy attendance is common. AttendX Pro lets a tea
 - Java 21, Spring Boot 4, Spring Security, Spring Data JPA
 - PostgreSQL, Flyway
 - JWT access tokens (30 minutes) plus rotating refresh tokens (7 days)
-- JUnit 5 tests: unit tests for token services, integration tests for auth
+- JUnit 5 tests: unit tests for token services, integration tests for auth and pagination, run in CI with PostgreSQL
 
 
 ## Backend setup

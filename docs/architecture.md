@@ -8,7 +8,7 @@
 
 ## Components
 
-Android app and React dashboard talk to a Spring Boot REST API over HTTPS. The API enforces security and business rules and stores data in PostgreSQL.
+Android app and React dashboard talk to a Spring Boot REST API over HTTPS. The API enforces security and business rules and stores data in PostgreSQL. Live session updates stream to the teacher app over Server-Sent Events, with polling as fallback. List endpoints are paginated server-side (page/size, capped at 100).
 
 ## Security model
 
