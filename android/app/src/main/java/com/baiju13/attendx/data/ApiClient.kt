@@ -1,5 +1,7 @@
 package com.baiju13.attendx.data
 
+import com.baiju13.attendx.BuildConfig
+
 import com.google.gson.Gson
 import kotlinx.coroutines.runBlocking
 import okhttp3.Authenticator
@@ -17,7 +19,7 @@ import java.util.concurrent.TimeUnit
 
 object ApiClient {
 
-    private const val BASE_URL = "https://attendx-backend-yuq3.onrender.com/"
+    private val BASE_URL = BuildConfig.BASE_URL
 
     fun create(tokenStore: TokenStore): ApiService {
         val authInterceptor = Interceptor { chain ->
@@ -92,8 +94,8 @@ object ApiClient {
             .addInterceptor(authInterceptor)
             .authenticator(authenticator)
             .addInterceptor(logging)
-            .connectTimeout(3, TimeUnit.SECONDS)
-            .retryOnConnectionFailure(false)
+            .connectTimeout(15, TimeUnit.SECONDS)
+            .retryOnConnectionFailure(true)
             .readTimeout(15, TimeUnit.SECONDS)
             .build()
 
@@ -105,3 +107,7 @@ object ApiClient {
             .create(ApiService::class.java)
     }
 }
+
+
+
+

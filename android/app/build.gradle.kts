@@ -21,7 +21,11 @@ android {
     }
 
     buildTypes {
+        debug {
+            buildConfigField("String", "BASE_URL", "\"http://localhost:8080/\"")
+        }
         release {
+            buildConfigField("String", "BASE_URL", "\"https://attendx-backend-yuq3.onrender.com/\"")
             optimization {
                 enable = true
                 packageScope = setOf("androidx.**", "kotlin.**", "kotlinx.**")
@@ -34,6 +38,7 @@ android {
     }
     buildFeatures {
         compose = true
+        buildConfig = true
     }
 }
 
@@ -70,4 +75,5 @@ dependencies {
     implementation("androidx.work:work-runtime-ktx:2.10.0")
 
 }
+
 
