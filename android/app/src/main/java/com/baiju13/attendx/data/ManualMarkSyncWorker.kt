@@ -29,6 +29,7 @@ class ManualMarkSyncWorker(
 
         val api = ApiClient.create(tokenStore)
         var retry = false
+        var synced = 0
 
         for (mark in pending) {
             try {
@@ -37,8 +38,7 @@ class ManualMarkSyncWorker(
                     ManualMarkRequest(mark.studentId, mark.status)
                 )
                 when {
-                    response.isSuccessful ->
-                        dao.deletePendingManualMark(mark.sessionId, mark.studentId)
+                    response.isSuccessful -> { dao.deletePendingManualMark(mark.sessionId, mark.studentId); synced++ }
                     response.code() in listOf(400, 403, 404) ->
                         dao.deletePendingManualMark(mark.sessionId, mark.studentId)
                     else -> retry = true
@@ -47,6 +47,7 @@ class ManualMarkSyncWorker(
                 retry = true
             }
         }
+        SyncNotifier.notifySynced(applicationContext, synced)
         return if (retry) Result.retry() else Result.success()
     }
 
