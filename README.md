@@ -15,11 +15,22 @@ Manual attendance is slow and proxy attendance is common. AttendX Pro lets a tea
 
 ## Screenshots
 
+**Teacher**
+
 <p>
   <img src="docs/screenshots/teacher-home.png" width="200" alt="Teacher home">
   <img src="docs/screenshots/teacher-qr.png" width="200" alt="Live QR session">
   <img src="docs/screenshots/teacher-history.png" width="200" alt="Session history">
   <img src="docs/screenshots/teacher-edit.png" width="200" alt="Edit attendance">
+</p>
+
+**Student**
+
+<p>
+  <img src="docs/screenshots/login.png" width="200" alt="Login">
+  <img src="docs/screenshots/student-home.png" width="200" alt="Student home">
+  <img src="docs/screenshots/student-qr-scan.png" width="200" alt="Scanning the QR code">
+  <img src="docs/screenshots/student-marked-present.png" width="200" alt="Marked present">
 </p>
 
 ## Key design decisions
