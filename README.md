@@ -89,3 +89,9 @@ Backend: https://attendx-backend-yuq3.onrender.com (free tier, first request may
 - Teacher: teacher1@attendx.com / password123
 - Student: test1@attendx.com / password123 (binds to first device; admin reset needed to switch)
 
+Local dev accounts (localhost:8080, seeded in local DB, not the same as live demo):
+
+- Admin: admin@attendx.local / password from ADMIN_PASSWORD env var
+- Teacher: teacher1@attendx.local / password123
+- Student: test.student@attendx.local / password123 (binds to first device; admin reset needed to switch)
+
