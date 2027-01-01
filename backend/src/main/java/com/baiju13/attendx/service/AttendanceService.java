@@ -5,6 +5,7 @@ import com.baiju13.attendx.dto.*;
 import com.baiju13.attendx.repository.*;
 import com.baiju13.attendx.security.QrTokenService;
 import io.jsonwebtoken.Claims;
+import org.springframework.data.domain.Pageable;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -84,12 +85,11 @@ public class AttendanceService {
     }
 
     @Transactional(readOnly = true)
-    public List<SessionResponse> listSessionsForClass(UUID teacherUserId, UUID classId) {
+    public PageResponse<SessionResponse> listSessionsForClass(UUID teacherUserId, UUID classId, Pageable pageable) {
         Teacher teacher = getTeacher(teacherUserId);
         getOwnedClass(teacher, classId);
-        return sessionRepository.findByAcademicClassIdOrderByStartedAtDesc(classId).stream()
-                .map(this::toSessionResponse)
-                .toList();
+        return PageResponse.from(sessionRepository.findByAcademicClassIdOrderByStartedAtDesc(classId, pageable)
+                .map(this::toSessionResponse));
     }
 
     @Transactional(readOnly = true)
@@ -168,11 +168,10 @@ public class AttendanceService {
     }
 
     @Transactional(readOnly = true)
-    public List<AttendanceRecordResponse> listMyRecords(UUID studentUserId) {
+    public PageResponse<AttendanceRecordResponse> listMyRecords(UUID studentUserId, Pageable pageable) {
         Student student = getStudent(studentUserId);
-        return recordRepository.findByStudentIdOrderByMarkedAtDesc(student.getId()).stream()
-                .map(this::toRecordResponse)
-                .toList();
+        return PageResponse.from(recordRepository.findByStudentIdOrderByMarkedAtDesc(student.getId(), pageable)
+                .map(this::toRecordResponse));
     }
 
     @Transactional(readOnly = true)

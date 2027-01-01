@@ -7,6 +7,7 @@ import retrofit2.http.DELETE
 import retrofit2.http.PATCH
 import retrofit2.http.POST
 import retrofit2.http.Path
+import retrofit2.http.Query
 
 interface ApiService {
 
@@ -29,7 +30,7 @@ interface ApiService {
     suspend fun classSummary(@Path("classId") classId: String): Response<AttendanceSummaryResponse>
 
     @GET("api/student/attendance/history")
-    suspend fun attendanceHistory(): Response<List<AttendanceRecordResponse>>
+    suspend fun attendanceHistory(@Query("page") page: Int = 0, @Query("size") size: Int = 20): Response<PageResponse<AttendanceRecordResponse>>
     @POST("api/student/devices")
     suspend fun registerDevice(@Body request: RegisterDeviceRequest): Response<DeviceResponse>
 
@@ -56,7 +57,7 @@ interface ApiService {
 
 
     @GET("api/teacher/classes/{classId}/sessions")
-    suspend fun classSessions(@Path("classId") classId: String): Response<List<SessionResponse>>
+    suspend fun classSessions(@Path("classId") classId: String, @Query("page") page: Int = 0, @Query("size") size: Int = 20): Response<PageResponse<SessionResponse>>
     @GET("api/teacher/classes/{classId}/roster")
     suspend fun roster(@Path("classId") classId: String): Response<List<RosterEntryResponse>>
 

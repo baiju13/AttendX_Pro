@@ -117,7 +117,8 @@ class MainActivity : ComponentActivity() {
                                 onLogout = { authViewModel.logout() },
                                 onMark = { t, lat, lng, dev -> studentViewModel.mark(t, lat, lng, dev) },
                                 onClearMarkMessage = { studentViewModel.clearMarkMessage() },
-                                onRetryDevice = { studentViewModel.ensureDevice(deviceId(applicationContext)) }
+                                onRetryDevice = { studentViewModel.ensureDevice(deviceId(applicationContext)) },
+                onLoadMoreHistory = { studentViewModel.loadMoreHistory() }
                             )
                         } else {
                             LoginScreen(state = state, onLogin = { e, p -> authViewModel.login(e, p) })

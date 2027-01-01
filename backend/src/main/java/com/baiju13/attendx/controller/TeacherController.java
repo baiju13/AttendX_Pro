@@ -7,6 +7,8 @@ import com.baiju13.attendx.dto.RosterEntryResponse;
 import com.baiju13.attendx.dto.QrTokenResponse;
 import com.baiju13.attendx.dto.SessionResponse;
 import com.baiju13.attendx.dto.StartSessionRequest;
+import com.baiju13.attendx.dto.PageResponse;
+import org.springframework.data.domain.PageRequest;
 import com.baiju13.attendx.service.AcademicService;
 import com.baiju13.attendx.service.AttendanceService;
 import com.baiju13.attendx.service.SessionEventService;
@@ -53,8 +55,11 @@ public class TeacherController {
     }
 
     @GetMapping("/classes/{classId}/sessions")
-    public List<SessionResponse> listSessions(Authentication authentication, @PathVariable UUID classId) {
-        return attendanceService.listSessionsForClass(userId(authentication), classId);
+    public PageResponse<SessionResponse> listSessions(Authentication authentication, @PathVariable UUID classId,
+            @RequestParam(defaultValue = "0") int page,
+            @RequestParam(defaultValue = "20") int size) {
+        return attendanceService.listSessionsForClass(userId(authentication), classId,
+                PageRequest.of(Math.max(page, 0), Math.min(Math.max(size, 1), 100)));
     }
 
     @GetMapping("/sessions/{sessionId}/qr-token")

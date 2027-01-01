@@ -69,7 +69,7 @@ class TeacherRepository(
     }
 
     suspend fun sessions(classId: String): Result<List<SessionResponse>> =
-        call { api.classSessions(classId) }
+        call { api.classSessions(classId) }.map { it.content }
 
     suspend fun roster(classId: String): Result<List<RosterEntryResponse>> =
         call { api.roster(classId) }

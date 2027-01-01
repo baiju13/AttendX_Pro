@@ -38,18 +38,20 @@ import java.io.IOException
 
         suspend fun cachedHistory(): List<AttendanceRecordResponse> =
             classDao.history().map { it.toResponse() }
-        suspend fun history(): Result<List<AttendanceRecordResponse>> {
-            val result = call { api.attendanceHistory() }
+        suspend fun history(page: Int = 0): Result<PageResponse<AttendanceRecordResponse>> {
+            val result = call { api.attendanceHistory(page) }
             return result.fold(
-                onSuccess = { records ->
-                    classDao.clearHistory()
-                    classDao.insertHistory(records.map { it.toEntity() })
-                    Result.success(records)
+                onSuccess = { pageResponse ->
+                    if (page == 0) {
+                        classDao.clearHistory()
+                        classDao.insertHistory(pageResponse.content.map { it.toEntity() })
+                    }
+                    Result.success(pageResponse)
                 },
                 onFailure = { error ->
                     val cached = classDao.history()
-                    if (cached.isEmpty()) Result.failure(error)
-                    else Result.success(cached.map { it.toResponse() })
+                    if (cached.isEmpty() || page > 0) Result.failure(error)
+                    else Result.success(PageResponse(cached.map { it.toResponse() }, 0, cached.size, cached.size.toLong(), 1))
                 }
             )
         }

@@ -47,3 +47,11 @@ data class MarkAttendanceRequest(
     val longitude: Double,
     val deviceId: String
 )
+
+data class PageResponse<T>(
+    val content: List<T>,
+    val page: Int,
+    val size: Int,
+    val totalElements: Long,
+    val totalPages: Int
+)

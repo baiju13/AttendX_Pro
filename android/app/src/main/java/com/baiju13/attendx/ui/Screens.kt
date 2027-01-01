@@ -40,7 +40,7 @@ fun LoginScreen(state: AuthUiState, onLogin: (String, String) -> Unit) {
 }
 
 @Composable
-fun HomeScreen(state: AuthUiState, student: StudentUiState, onRefresh: () -> Unit, onLogout: () -> Unit, onMark: (String, Double, Double, String) -> Unit, onClearMarkMessage: () -> Unit, onRetryDevice: () -> Unit) {
+fun HomeScreen(state: AuthUiState, student: StudentUiState, onRefresh: () -> Unit, onLogout: () -> Unit, onMark: (String, Double, Double, String) -> Unit, onClearMarkMessage: () -> Unit, onRetryDevice: () -> Unit, onLoadMoreHistory: () -> Unit) {
     var showMark by rememberSaveable { mutableStateOf(false) }
     val snackbarHostState = remember { SnackbarHostState() }
     LaunchedEffect(student.markMessage) {
@@ -103,7 +103,7 @@ fun HomeScreen(state: AuthUiState, student: StudentUiState, onRefresh: () -> Uni
             Text("Recent Attendance", style = MaterialTheme.typography.titleMedium)
             if (!student.loading && student.history.isEmpty()) Text("No attendance records yet.", style = MaterialTheme.typography.bodyMedium)
         }
-        items(student.history.take(20)) { record ->
+        items(student.history) { record ->
             Card(modifier = Modifier.fillMaxWidth()) {
                 Row(modifier = Modifier.fillMaxWidth().padding(16.dp), horizontalArrangement = Arrangement.SpaceBetween) {
                     Column {
@@ -111,6 +111,13 @@ fun HomeScreen(state: AuthUiState, student: StudentUiState, onRefresh: () -> Uni
                         Text(formatMarkedAt(record.markedAt), style = MaterialTheme.typography.bodySmall)
                     }
                     Text(record.status, color = if (record.status == "PRESENT") Color(0xFF2E7D32) else MaterialTheme.colorScheme.error)
+                }
+            }
+        }
+        if (student.historyPage + 1 < student.historyTotalPages) {
+            item {
+                OutlinedButton(onClick = onLoadMoreHistory, enabled = !student.loadingMoreHistory, modifier = Modifier.fillMaxWidth()) {
+                    if (student.loadingMoreHistory) CircularProgressIndicator(Modifier.size(18.dp)) else Text("Load more")
                 }
             }
         }

@@ -2,6 +2,8 @@ package com.baiju13.attendx.repository;
 
 import com.baiju13.attendx.domain.AttendanceRecord;
 import com.baiju13.attendx.domain.AttendanceStatus;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.repository.JpaRepository;
 
 import java.util.List;
@@ -12,7 +14,7 @@ public interface AttendanceRecordRepository extends JpaRepository<AttendanceReco
     boolean existsBySessionIdAndStudentId(UUID sessionId, UUID studentId);
     Optional<AttendanceRecord> findBySessionIdAndStudentId(UUID sessionId, UUID studentId);
     List<AttendanceRecord> findBySessionId(UUID sessionId);
-    List<AttendanceRecord> findByStudentIdOrderByMarkedAtDesc(UUID studentId);
+    Page<AttendanceRecord> findByStudentIdOrderByMarkedAtDesc(UUID studentId, Pageable pageable);
     long countByStudentIdAndStatus(UUID studentId, AttendanceStatus status);
     long countByStudentIdAndSessionAcademicClassIdAndStatus(UUID studentId, UUID classId, AttendanceStatus status);
 }

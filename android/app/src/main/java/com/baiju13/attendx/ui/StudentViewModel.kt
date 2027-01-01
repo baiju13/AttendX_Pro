@@ -18,7 +18,10 @@ data class StudentUiState(
     val history: List<AttendanceRecordResponse> = emptyList(),
     val marking: Boolean = false,
     val markMessage: String? = null,
-    val deviceError: String? = null
+    val deviceError: String? = null,
+    val historyPage: Int = 0,
+    val historyTotalPages: Int = 1,
+    val loadingMoreHistory: Boolean = false
 )
 
 class StudentViewModel(private val repository: StudentRepository) : ViewModel() {
@@ -47,8 +50,30 @@ class StudentViewModel(private val repository: StudentRepository) : ViewModel() 
                 error = classesResult.exceptionOrNull()?.message
                     ?: historyResult.exceptionOrNull()?.message,
                 classes = classesResult.getOrDefault(cachedClasses),
-                history = historyResult.getOrDefault(cachedHistory)
+                history = historyResult.getOrNull()?.content ?: cachedHistory,
+                historyPage = historyResult.getOrNull()?.page ?: 0,
+                historyTotalPages = historyResult.getOrNull()?.totalPages ?: 1
             )
+        }
+    }
+
+    fun loadMoreHistory() {
+        val s = _state.value
+        if (s.loadingMoreHistory || s.historyPage + 1 >= s.historyTotalPages) return
+        _state.value = s.copy(loadingMoreHistory = true)
+        viewModelScope.launch {
+            repository.history(s.historyPage + 1)
+                .onSuccess { page ->
+                    _state.value = _state.value.copy(
+                        loadingMoreHistory = false,
+                        history = _state.value.history + page.content,
+                        historyPage = page.page,
+                        historyTotalPages = page.totalPages
+                    )
+                }
+                .onFailure { e ->
+                    _state.value = _state.value.copy(loadingMoreHistory = false, error = e.message)
+                }
         }
     }
 

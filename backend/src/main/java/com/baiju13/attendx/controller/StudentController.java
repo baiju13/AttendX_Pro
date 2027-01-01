@@ -6,6 +6,8 @@ import com.baiju13.attendx.dto.ClassResponse;
 import com.baiju13.attendx.dto.DeviceResponse;
 import com.baiju13.attendx.dto.RegisterDeviceRequest;
 import com.baiju13.attendx.dto.MarkAttendanceRequest;
+import com.baiju13.attendx.dto.PageResponse;
+import org.springframework.data.domain.PageRequest;
 import com.baiju13.attendx.service.AcademicService;
 import com.baiju13.attendx.service.AttendanceService;
 import com.baiju13.attendx.service.DeviceService;
@@ -44,8 +46,11 @@ public class StudentController {
     }
 
     @GetMapping("/attendance/history")
-    public List<AttendanceRecordResponse> history(Authentication authentication) {
-        return attendanceService.listMyRecords(userId(authentication));
+    public PageResponse<AttendanceRecordResponse> history(Authentication authentication,
+            @RequestParam(defaultValue = "0") int page,
+            @RequestParam(defaultValue = "20") int size) {
+        return attendanceService.listMyRecords(userId(authentication),
+                PageRequest.of(Math.max(page, 0), Math.min(Math.max(size, 1), 100)));
     }
 
     @GetMapping("/classes/{classId}/attendance-summary")
