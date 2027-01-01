@@ -41,6 +41,8 @@ Manual attendance is slow and proxy attendance is common. AttendX Pro lets a tea
 - Identity always comes from the access token, never from client-supplied ids. Teachers and students can only access their own classes.
 - Passwords are hashed with BCrypt. Refresh tokens are random, stored hashed, rotated on every use, and revocable on logout.
 - Database schema is managed with Flyway migrations. Hibernate runs in validate mode and never modifies the schema.
+- Live session updates use Server-Sent Events: when a student marks attendance, the teacher screen updates instantly, with polling as a fallback if the stream drops.
+- Student history and teacher session lists are paginated on the server (`page`/`size`, capped at 100) with Load more in the app, so responses stay small as records grow.
 
 ## Tech stack
 
