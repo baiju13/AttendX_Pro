@@ -103,7 +103,8 @@ class MainActivity : ComponentActivity() {
                                 onCloseHistory = { teacherViewModel.closeHistory() },
                                 onOpenSessionEdit = { teacherViewModel.openSessionEdit(it) },
                                 onCloseSessionEdit = { teacherViewModel.closeSessionEdit() },
-                                onManualMarkPast = { id, status -> teacherViewModel.manualMarkPast(id, status) }
+                                onManualMarkPast = { id, status -> teacherViewModel.manualMarkPast(id, status) },
+                                onLoadMoreHistory = { teacherViewModel.loadMoreHistory() }
                             )
 
 

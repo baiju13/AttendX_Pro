@@ -73,7 +73,8 @@ fun TeacherHomeScreen(
     onCloseHistory: () -> Unit,
     onOpenSessionEdit: (SessionResponse) -> Unit,
     onCloseSessionEdit: () -> Unit,
-    onManualMarkPast: (String, String) -> Unit
+    onManualMarkPast: (String, String) -> Unit,
+    onLoadMoreHistory: () -> Unit
 ) {
     val context = LocalContext.current
     var radius by remember { mutableIntStateOf(100) }
@@ -174,6 +175,13 @@ fun TeacherHomeScreen(
                                 Text(if (s.active) "Active" else "Ended", style = MaterialTheme.typography.bodySmall)
                             }
                             TextButton(onClick = { onOpenSessionEdit(s) }) { Text("Edit") }
+                        }
+                    }
+                    if (teacher.historyPage + 1 < teacher.historyTotalPages) {
+                        item {
+                            OutlinedButton(onClick = onLoadMoreHistory, enabled = !teacher.historyLoadingMore, modifier = Modifier.fillMaxWidth()) {
+                                if (teacher.historyLoadingMore) CircularProgressIndicator(Modifier.size(18.dp)) else Text("Load more")
+                            }
                         }
                     }
                 }

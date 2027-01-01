@@ -21,6 +21,9 @@ data class TeacherUiState(
     val historyClass: ClassResponse? = null,
     val historySessions: List<SessionResponse> = emptyList(),
     val historyLoading: Boolean = false,
+    val historyPage: Int = 0,
+    val historyTotalPages: Int = 1,
+    val historyLoadingMore: Boolean = false,
     val editSession: SessionResponse? = null,
     val editRecords: List<AttendanceRecordResponse> = emptyList(),
     val editRoster: List<RosterEntryResponse> = emptyList(),
@@ -65,7 +68,7 @@ class TeacherViewModel(private val repository: TeacherRepository) : ViewModel() 
                     )
                     if (_state.value.session == null && !offline) {
                         val active = classes.map { cls ->
-                            async { repository.sessions(cls.id).getOrNull()?.firstOrNull { it.active } }
+                            async { repository.sessions(cls.id).getOrNull()?.content?.firstOrNull { it.active } }
                         }.awaitAll().firstOrNull { it != null }
                         if (active != null) {
                             _state.value = _state.value.copy(session = active, message = "Resumed active session")
@@ -129,8 +132,26 @@ class TeacherViewModel(private val repository: TeacherRepository) : ViewModel() 
         _state.value = _state.value.copy(historyClass = cls, historyLoading = true, historySessions = emptyList())
         viewModelScope.launch {
             repository.sessions(cls.id)
-                .onSuccess { _state.value = _state.value.copy(historyLoading = false, historySessions = it) }
+                .onSuccess { _state.value = _state.value.copy(historyLoading = false, historySessions = it.content, historyPage = it.page, historyTotalPages = it.totalPages) }
                 .onFailure { _state.value = _state.value.copy(historyLoading = false, error = it.message) }
+        }
+    }
+
+    fun loadMoreHistory() {
+        val s = _state.value
+        val cls = s.historyClass ?: return
+        if (s.historyLoadingMore || s.historyPage + 1 >= s.historyTotalPages) return
+        _state.value = s.copy(historyLoadingMore = true)
+        viewModelScope.launch {
+            repository.sessions(cls.id, s.historyPage + 1)
+                .onSuccess { page ->
+                    _state.value = _state.value.copy(
+                        historyLoadingMore = false,
+                        historySessions = _state.value.historySessions + page.content,
+                        historyPage = page.page, historyTotalPages = page.totalPages
+                    )
+                }
+                .onFailure { _state.value = _state.value.copy(historyLoadingMore = false, error = it.message) }
         }
     }
 
