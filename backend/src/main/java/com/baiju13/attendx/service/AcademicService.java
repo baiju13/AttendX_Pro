@@ -55,7 +55,7 @@ public class AcademicService {
     public List<TeacherResponse> listTeachers() {
         return teacherRepository.findAll().stream()
                 .map(t -> new TeacherResponse(t.getId(), t.getUser().getId(),
-                        t.getUser().getEmail(), t.getFullName(), t.getEmployeeCode()))
+                        t.getUser().getEmail(), t.getFullName(), t.getEmployeeCode(), t.getUser().isActive()))
                 .toList();
     }
 
@@ -63,7 +63,7 @@ public class AcademicService {
     public List<StudentResponse> listStudents() {
         return studentRepository.findAll().stream()
                 .map(s -> new StudentResponse(s.getId(), s.getUser().getId(),
-                        s.getUser().getEmail(), s.getFullName(), s.getRollNumber()))
+                        s.getUser().getEmail(), s.getFullName(), s.getRollNumber(), s.getUser().isActive()))
                 .toList();
     }
 
@@ -139,3 +139,4 @@ public class AcademicService {
                 e.getStudent().getFullName(), e.getStudent().getRollNumber());
     }
 }
+
