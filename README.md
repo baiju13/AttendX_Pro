@@ -29,7 +29,7 @@ Manual attendance is slow and proxy attendance is common. AttendX Pro lets a tea
 <p>
   <img src="docs/screenshots/login.png" width="200" alt="Login">
   <img src="docs/screenshots/student-home.png" width="200" alt="Student home">
-  <img src="docs/screenshots/student-qr-scan.png" width="200" alt="Scanning the QR code">
+  <img src="docs/screenshots/student-scan.png" width="200" alt="Scanning the QR code">
   <img src="docs/screenshots/student-marked-present.png" width="200" alt="Marked present">
 </p>
 
