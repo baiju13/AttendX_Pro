@@ -3,6 +3,8 @@ package com.baiju13.attendx.data
 import retrofit2.Response
 import retrofit2.http.Body
 import retrofit2.http.GET
+import retrofit2.http.DELETE
+import retrofit2.http.PATCH
 import retrofit2.http.POST
 import retrofit2.http.Path
 
@@ -57,5 +59,25 @@ interface ApiService {
     suspend fun classSessions(@Path("classId") classId: String): Response<List<SessionResponse>>
     @GET("api/teacher/classes/{classId}/roster")
     suspend fun roster(@Path("classId") classId: String): Response<List<RosterEntryResponse>>
-}
 
+    @GET("api/admin/teachers")
+    suspend fun adminTeachers(): Response<List<AdminTeacherResponse>>
+
+    @GET("api/admin/students")
+    suspend fun adminStudents(): Response<List<AdminStudentResponse>>
+
+    @GET("api/admin/audit-logs")
+    suspend fun adminAuditLogs(): Response<List<AuditLogResponse>>
+
+    @POST("api/admin/teachers")
+    suspend fun adminCreateTeacher(@Body request: CreateTeacherRequest): Response<UserResponse>
+
+    @PATCH("api/admin/users/{userId}/password")
+    suspend fun adminResetPassword(@Path("userId") userId: String, @Body request: ResetPasswordRequest): Response<Unit>
+
+    @PATCH("api/admin/users/{userId}/active")
+    suspend fun adminSetActive(@Path("userId") userId: String, @Body request: SetActiveRequest): Response<Unit>
+
+    @DELETE("api/admin/users/{userId}/devices")
+    suspend fun adminResetDevices(@Path("userId") userId: String): Response<Unit>
+}

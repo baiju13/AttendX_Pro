@@ -16,6 +16,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.baiju13.attendx.data.ApiClient
+import com.baiju13.attendx.data.AdminRepository
 import com.baiju13.attendx.data.AuthRepository
 import com.baiju13.attendx.data.StudentRepository
 import com.baiju13.attendx.data.TeacherRepository
@@ -23,6 +24,8 @@ import com.baiju13.attendx.data.TokenStore
 import com.baiju13.attendx.ui.AuthViewModel
 import com.baiju13.attendx.ui.HomeScreen
 import com.baiju13.attendx.ui.LoginScreen
+import com.baiju13.attendx.ui.AdminScreen
+import com.baiju13.attendx.ui.AdminViewModel
 import com.baiju13.attendx.ui.StudentViewModel
 import com.baiju13.attendx.ui.TeacherHomeScreen
 import com.baiju13.attendx.ui.TeacherViewModel
@@ -38,6 +41,7 @@ class MainActivity : ComponentActivity() {
         val tokenStore = TokenStore(applicationContext)
         val api = ApiClient.create(tokenStore)
         val authRepository = AuthRepository(api, tokenStore)
+        val adminRepository = AdminRepository(api)
         val studentRepository = StudentRepository(api, AppDatabase.get(applicationContext).classDao())
         val teacherRepository = TeacherRepository(api, AppDatabase.get(applicationContext).classDao(), applicationContext)
 
@@ -65,6 +69,12 @@ class MainActivity : ComponentActivity() {
                 val state by authViewModel.state.collectAsState()
                 val studentState by studentViewModel.state.collectAsState()
                 val teacherViewModel: TeacherViewModel = viewModel(factory = teacherFactory)
+        val adminFactory = object : ViewModelProvider.Factory {
+            @Suppress("UNCHECKED_CAST")
+            override fun <T : ViewModel> create(modelClass: Class<T>): T =
+                AdminViewModel(adminRepository) as T
+        }
+        val adminViewModel: AdminViewModel = viewModel(factory = adminFactory)
                 val teacherState by teacherViewModel.state.collectAsState()
 
                 LaunchedEffect(state.loggedIn) {
@@ -97,6 +107,8 @@ class MainActivity : ComponentActivity() {
                             )
 
 
+                        } else if (state.loggedIn && state.me?.role == "ADMIN") {
+                            AdminScreen(adminViewModel, onLogout = { authViewModel.logout() })
                         } else if (state.loggedIn) {
                             HomeScreen(
                                 state = state,
@@ -116,5 +128,6 @@ class MainActivity : ComponentActivity() {
         }
     }
 }
+
 
 
