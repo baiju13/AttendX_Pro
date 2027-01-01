@@ -2,6 +2,8 @@ package com.baiju13.attendx.controller;
 
 import com.baiju13.attendx.dto.AuditLogResponse;
 import com.baiju13.attendx.dto.CreateTeacherRequest;
+import com.baiju13.attendx.dto.ResetPasswordRequest;
+import com.baiju13.attendx.dto.SetActiveRequest;
 import com.baiju13.attendx.dto.UserResponse;
 import com.baiju13.attendx.service.AdminService;
 import com.baiju13.attendx.service.AuditService;
@@ -34,6 +36,20 @@ public class AdminController {
         return adminService.createTeacher(request);
     }
 
+    @PatchMapping("/users/{userId}/password")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    public void resetPassword(Authentication authentication, @PathVariable UUID userId,
+                              @Valid @RequestBody ResetPasswordRequest request) {
+        adminService.resetPassword((UUID) authentication.getPrincipal(), userId, request);
+    }
+
+    @PatchMapping("/users/{userId}/active")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    public void setActive(Authentication authentication, @PathVariable UUID userId,
+                          @Valid @RequestBody SetActiveRequest request) {
+        adminService.setActive((UUID) authentication.getPrincipal(), userId, request);
+    }
+
     @DeleteMapping("/users/{userId}/devices")
     @ResponseStatus(HttpStatus.NO_CONTENT)
     public void resetDevices(Authentication authentication, @PathVariable UUID userId) {
@@ -45,5 +61,3 @@ public class AdminController {
         return auditService.listRecent();
     }
 }
-
-
