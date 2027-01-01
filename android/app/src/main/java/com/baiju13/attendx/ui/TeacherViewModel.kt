@@ -61,7 +61,7 @@ class TeacherViewModel(private val repository: TeacherRepository) : ViewModel() 
                     _state.value = _state.value.copy(
                         loading = false,
                         classes = classes,
-                        message = if (offline) "Offline: showing saved classes" else if (_state.value.message?.startsWith("Offline") == true) null else _state.value.message
+                        message = if (offline) "Offline: showing saved classes" else null
                     )
                     if (_state.value.session == null && !offline) {
                         val active = classes.map { cls ->

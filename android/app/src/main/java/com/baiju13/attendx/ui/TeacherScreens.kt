@@ -170,7 +170,7 @@ fun TeacherHomeScreen(
                             horizontalArrangement = Arrangement.SpaceBetween,
                             verticalAlignment = Alignment.CenterVertically) {
                             Column {
-                                Text(s.startedAt?.take(16)?.replace("T", " ") ?: "-", style = MaterialTheme.typography.bodyMedium)
+                                Text(formatMarkedAt(s.startedAt).ifBlank { "-" }, style = MaterialTheme.typography.bodyMedium)
                                 Text(if (s.active) "Active" else "Ended", style = MaterialTheme.typography.bodySmall)
                             }
                             TextButton(onClick = { onOpenSessionEdit(s) }) { Text("Edit") }
@@ -185,7 +185,7 @@ fun TeacherHomeScreen(
     if (teacher.editSession != null) {
         AlertDialog(
             onDismissRequest = onCloseSessionEdit,
-            title = { Text("Edit: ${teacher.editSession.subjectCode} ${teacher.editSession.startedAt?.take(10) ?: ""}") },
+            title = { Text("Edit: ${teacher.editSession.subjectCode} ${formatMarkedAt(teacher.editSession.startedAt)}") },
             text = {
                 if (teacher.editRoster.isEmpty()) CircularProgressIndicator()
                 else LazyColumn(Modifier.heightIn(max = 420.dp)) {
