@@ -1,5 +1,7 @@
 # AttendX Pro
 
+[![CI](https://github.com/baiju13/AttendX_Pro/actions/workflows/ci.yml/badge.svg)](https://github.com/baiju13/AttendX_Pro/actions/workflows/ci.yml)
+
 Smart attendance system for educational institutions, built to prevent proxy attendance.
 
 ## Problem
