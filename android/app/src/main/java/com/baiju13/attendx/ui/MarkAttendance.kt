@@ -30,6 +30,8 @@ import androidx.core.content.ContextCompat
 import com.google.mlkit.vision.barcode.BarcodeScanning
 import com.google.mlkit.vision.barcode.common.Barcode
 import com.google.mlkit.vision.common.InputImage
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.ui.draw.clip
 
 fun deviceId(context: Context): String =
     Settings.Secure.getString(context.contentResolver, Settings.Secure.ANDROID_ID) ?: "unknown-device"
@@ -131,59 +133,69 @@ fun MarkAttendanceDialog(
                 if (cameraGranted) {
                     Text("Point camera at teacher QR code.", style = MaterialTheme.typography.bodySmall)
                     Spacer(Modifier.height(8.dp))
-                    AndroidView(
-                        modifier = Modifier.fillMaxWidth().height(280.dp),
-                        factory = { ctx ->
-                            val previewView = PreviewView(ctx)
-                            val cameraProviderFuture = ProcessCameraProvider.getInstance(ctx)
-                            cameraProviderFuture.addListener({
-                                val cameraProvider = cameraProviderFuture.get()
-                                val preview = Preview.Builder().build().also {
-                                    it.surfaceProvider = previewView.surfaceProvider
-                                }
-                                val scanner = BarcodeScanning.getClient()
-                                val analysis = ImageAnalysis.Builder()
-                                    .setBackpressureStrategy(ImageAnalysis.STRATEGY_KEEP_ONLY_LATEST)
-                                    .build()
-                                analysis.setAnalyzer(ContextCompat.getMainExecutor(ctx)) { imageProxy ->
-                                    val mediaImage = imageProxy.image
-                                    if (mediaImage == null || scanned || manualEntry) {
-                                        imageProxy.close()
-                                    } else {
-                                        val image = InputImage.fromMediaImage(
-                                            mediaImage, imageProxy.imageInfo.rotationDegrees
-                                        )
-                                        scanner.process(image)
-                                            .addOnSuccessListener { barcodes ->
-                                                val value = barcodes.firstOrNull {
-                                                    it.format == Barcode.FORMAT_QR_CODE
-                                                }?.rawValue
-                                                if (!value.isNullOrBlank() && !scanned && !manualEntry) {
-                                                    scanned = true
-                                                    token = value
-                                                    tryMark(value)
+                    Box(
+                        Modifier
+                            .fillMaxWidth()
+                            .height(280.dp)
+                            .clip(RoundedCornerShape(12.dp))
+                    ) {
+                        AndroidView(
+                            modifier = Modifier.fillMaxSize(),
+                            factory = { ctx ->
+                                val previewView = PreviewView(ctx)
+                                val cameraProviderFuture = ProcessCameraProvider.getInstance(ctx)
+                                cameraProviderFuture.addListener({
+                                    val cameraProvider = cameraProviderFuture.get()
+                                    val preview = Preview.Builder().build().also {
+                                        it.surfaceProvider = previewView.surfaceProvider
+                                    }
+                                    val scanner = BarcodeScanning.getClient()
+                                    val analysis = ImageAnalysis.Builder()
+                                        .setBackpressureStrategy(ImageAnalysis.STRATEGY_KEEP_ONLY_LATEST)
+                                        .build()
+                                    analysis.setAnalyzer(ContextCompat.getMainExecutor(ctx)) { imageProxy ->
+                                        val mediaImage = imageProxy.image
+                                        if (mediaImage == null || scanned || manualEntry) {
+                                            imageProxy.close()
+                                        } else {
+                                            val image = InputImage.fromMediaImage(
+                                                mediaImage, imageProxy.imageInfo.rotationDegrees
+                                            )
+                                            scanner.process(image)
+                                                .addOnSuccessListener { barcodes ->
+                                                    val value = barcodes.firstOrNull {
+                                                        it.format == Barcode.FORMAT_QR_CODE
+                                                    }?.rawValue
+                                                    if (!value.isNullOrBlank() && !scanned && !manualEntry) {
+                                                        scanned = true
+                                                        token = value
+                                                        tryMark(value)
+                                                    }
                                                 }
-                                            }
-                                            .addOnCompleteListener { imageProxy.close() }
+                                                .addOnCompleteListener { imageProxy.close() }
+                                        }
                                     }
-                                }
-                                try {
-                                    cameraProvider.unbindAll()
-                                    var ownerCtx: Context = ctx
-                                    while (ownerCtx is ContextWrapper && ownerCtx !is ComponentActivity) {
-                                        ownerCtx = ownerCtx.baseContext
+                                    try {
+                                        cameraProvider.unbindAll()
+                                        var ownerCtx: Context = ctx
+                                        while (ownerCtx is ContextWrapper && ownerCtx !is ComponentActivity) {
+                                            ownerCtx = ownerCtx.baseContext
+                                        }
+                                        val owner = ownerCtx as ComponentActivity
+                                        cameraProvider.bindToLifecycle(
+                                            owner,
+                                            CameraSelector.DEFAULT_BACK_CAMERA,
+                                            preview,
+                                            analysis
+                                        )
+                                    } catch (e: Exception) {
+                                        localError = "Camera failed: ${e.message}"
                                     }
-                                    val owner = ownerCtx as ComponentActivity
-                                    cameraProvider.bindToLifecycle(
-                                        owner, CameraSelector.DEFAULT_BACK_CAMERA, preview, analysis
-                                    )
-                                } catch (e: Exception) {
-                                    localError = "Camera failed: ${e.message}"
-                                }
-                            }, ContextCompat.getMainExecutor(ctx))
-                            previewView
-                        }
-                    )
+                                }, ContextCompat.getMainExecutor(ctx))
+                                previewView
+                            }
+                        )
+                    }
                     Spacer(Modifier.height(12.dp))
                 } else {
                     Text("Camera permission needed for QR scan. Paste token below instead.",
