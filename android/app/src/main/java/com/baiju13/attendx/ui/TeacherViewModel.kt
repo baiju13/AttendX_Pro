@@ -218,9 +218,25 @@ class TeacherViewModel(private val repository: TeacherRepository) : ViewModel() 
             }
         }
         recordsJob = viewModelScope.launch {
+            refreshRecords(sessionId)
+            var backoffMs = 2000L
             while (isActive) {
+                try {
+                    repository.sessionEvents(sessionId).collect { record ->
+                        backoffMs = 2000L
+                        if (_state.value.session?.id == sessionId) {
+                            val merged = _state.value.records
+                                .filter { it.studentId != record.studentId } + record
+                            _state.value = _state.value.copy(records = merged)
+                        }
+                    }
+                } catch (e: Exception) {
+                    if (!isActive) break
+                }
+                if (!isActive) break
+                delay(backoffMs)
+                backoffMs = (backoffMs * 2).coerceAtMost(30000L)
                 refreshRecords(sessionId)
-                delay(5000)
             }
         }
     }
@@ -239,4 +255,5 @@ class TeacherViewModel(private val repository: TeacherRepository) : ViewModel() 
 
     override fun onCleared() { stopPolling() }
 }
+
 

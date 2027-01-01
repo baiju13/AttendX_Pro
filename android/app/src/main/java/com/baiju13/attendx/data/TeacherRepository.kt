@@ -4,11 +4,19 @@ import org.json.JSONObject
 import retrofit2.Response
 import java.io.IOException
 import android.content.Context
+import com.google.gson.Gson
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.channels.awaitClose
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.callbackFlow
+import kotlinx.coroutines.launch
+import okhttp3.Request
 
 class TeacherRepository(
     private val api: ApiService,
     private val classDao: ClassDao,
-    private val context: Context
+    private val context: Context,
+    private val tokenStore: TokenStore
 ) {
 
     val pendingSyncCount = classDao.observePendingCount()
@@ -66,6 +74,40 @@ class TeacherRepository(
     suspend fun roster(classId: String): Result<List<RosterEntryResponse>> =
         call { api.roster(classId) }
 
+    fun sessionEvents(sessionId: String): Flow<AttendanceRecordResponse> = callbackFlow {
+        val request = Request.Builder()
+            .url(ApiClient.sessionEventsUrl(sessionId))
+            .header("Accept", "text/event-stream")
+            .build()
+        val call = ApiClient.streamClient(tokenStore).newCall(request)
+        val job = launch(Dispatchers.IO) {
+            try {
+                call.execute().use { response ->
+                    if (!response.isSuccessful) throw IOException("Stream failed (${response.code})")
+                    val source = response.body?.source() ?: throw IOException("Empty stream")
+                    var event = ""
+                    while (!source.exhausted()) {
+                        val line = source.readUtf8Line() ?: break
+                        when {
+                            line.startsWith("event:") -> event = line.removePrefix("event:").trim()
+                            line.startsWith("data:") && event == "record" -> {
+                                val json = line.removePrefix("data:").trim()
+                                try {
+                                    trySend(Gson().fromJson(json, AttendanceRecordResponse::class.java))
+                                } catch (e: Exception) { }
+                            }
+                            line.isEmpty() -> event = ""
+                        }
+                    }
+                }
+                close()
+            } catch (e: Exception) {
+                close(e)
+            }
+        }
+        awaitClose { call.cancel(); job.cancel() }
+    }
+
     private suspend fun <T> call(block: suspend () -> Response<T>): Result<T> {
         return try {
             val response = block()
@@ -93,3 +135,4 @@ class TeacherRepository(
         return "Request failed (${response.code()})"
     }
 }
+

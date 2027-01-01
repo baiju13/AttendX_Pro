@@ -9,6 +9,9 @@ import com.baiju13.attendx.dto.SessionResponse;
 import com.baiju13.attendx.dto.StartSessionRequest;
 import com.baiju13.attendx.service.AcademicService;
 import com.baiju13.attendx.service.AttendanceService;
+import com.baiju13.attendx.service.SessionEventService;
+import org.springframework.http.MediaType;
+import org.springframework.web.servlet.mvc.method.annotation.SseEmitter;
 import jakarta.validation.Valid;
 import org.springframework.http.HttpStatus;
 import org.springframework.security.core.Authentication;
@@ -23,10 +26,12 @@ public class TeacherController {
 
     private final AcademicService academicService;
     private final AttendanceService attendanceService;
+    private final SessionEventService sessionEventService;
 
-    public TeacherController(AcademicService academicService, AttendanceService attendanceService) {
+    public TeacherController(AcademicService academicService, AttendanceService attendanceService, SessionEventService sessionEventService) {
         this.academicService = academicService;
         this.attendanceService = attendanceService;
+        this.sessionEventService = sessionEventService;
     }
 
     @GetMapping("/classes")
@@ -62,6 +67,12 @@ public class TeacherController {
         return attendanceService.listRecordsForSession(userId(authentication), sessionId);
     }
 
+    @GetMapping(value = "/sessions/{sessionId}/events", produces = MediaType.TEXT_EVENT_STREAM_VALUE)
+    public SseEmitter sessionEvents(Authentication authentication, @PathVariable UUID sessionId) {
+        attendanceService.verifySessionOwnership(userId(authentication), sessionId);
+        return sessionEventService.subscribe(sessionId);
+    }
+
     @PostMapping("/sessions/{sessionId}/manual-mark")
     public AttendanceRecordResponse manualMark(Authentication authentication, @PathVariable UUID sessionId,
                                                @Valid @RequestBody ManualMarkRequest request) {
@@ -77,6 +88,7 @@ public class TeacherController {
         return (UUID) authentication.getPrincipal();
     }
 }
+
 
 
 

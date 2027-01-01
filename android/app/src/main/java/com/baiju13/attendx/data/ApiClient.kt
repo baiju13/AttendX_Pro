@@ -22,6 +22,20 @@ object ApiClient {
     private val BASE_URL = BuildConfig.BASE_URL
 
     fun create(tokenStore: TokenStore): ApiService {
+        return Retrofit.Builder()
+            .baseUrl(BASE_URL)
+            .client(buildClient(tokenStore, 15))
+            .addConverterFactory(GsonConverterFactory.create())
+            .build()
+            .create(ApiService::class.java)
+    }
+
+    fun streamClient(tokenStore: TokenStore): OkHttpClient = buildClient(tokenStore, 0)
+
+    fun sessionEventsUrl(sessionId: String): String =
+        BASE_URL + "api/teacher/sessions/" + sessionId + "/events"
+
+    private fun buildClient(tokenStore: TokenStore, readTimeoutSec: Long): OkHttpClient {
         val authInterceptor = Interceptor { chain ->
             val request = chain.request()
             val isAuthCall = request.url.encodedPath.contains("/api/auth/")
@@ -90,24 +104,13 @@ object ApiClient {
             level = HttpLoggingInterceptor.Level.BASIC
         }
 
-        val client = OkHttpClient.Builder()
+        return OkHttpClient.Builder()
             .addInterceptor(authInterceptor)
             .authenticator(authenticator)
             .addInterceptor(logging)
             .connectTimeout(15, TimeUnit.SECONDS)
             .retryOnConnectionFailure(true)
-            .readTimeout(15, TimeUnit.SECONDS)
+            .readTimeout(readTimeoutSec, TimeUnit.SECONDS)
             .build()
-
-        return Retrofit.Builder()
-            .baseUrl(BASE_URL)
-            .client(client)
-            .addConverterFactory(GsonConverterFactory.create())
-            .build()
-            .create(ApiService::class.java)
     }
 }
-
-
-
-

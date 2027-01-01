@@ -30,6 +30,7 @@ public class AttendanceService {
     private final QrTokenService qrTokenService;
     private final DeviceRepository deviceRepository;
     private final AuditService auditService;
+    private final SessionEventService sessionEventService;
 
     public AttendanceService(TeacherRepository teacherRepository,
                              StudentRepository studentRepository,
@@ -40,7 +41,8 @@ public class AttendanceService {
                              UsedQrNonceRepository nonceRepository,
                              QrTokenService qrTokenService,
                              DeviceRepository deviceRepository,
-                             AuditService auditService) {
+                             AuditService auditService,
+                             SessionEventService sessionEventService) {
         this.teacherRepository = teacherRepository;
         this.studentRepository = studentRepository;
         this.classRepository = classRepository;
@@ -51,6 +53,7 @@ public class AttendanceService {
         this.qrTokenService = qrTokenService;
         this.deviceRepository = deviceRepository;
         this.auditService = auditService;
+        this.sessionEventService = sessionEventService;
     }
 
     @Transactional
@@ -76,6 +79,7 @@ public class AttendanceService {
         }
         session.end();
         auditService.log(teacherUserId, "SESSION_ENDED", "SESSION", session.getId(), null);
+        sessionEventService.publishEnded(sessionId);
         return toSessionResponse(session);
     }
 
@@ -146,10 +150,12 @@ public class AttendanceService {
         AttendanceStatus status = Duration.between(session.getStartedAt(), Instant.now()).toMinutes() > LATE_AFTER_MINUTES
                 ? AttendanceStatus.LATE
                 : AttendanceStatus.PRESENT;
-        AttendanceRecord record = recordRepository.save(
+        AttendanceRecord record = recordRepository.saveAndFlush(
                 new AttendanceRecord(session, student, status, AttendanceSource.QR));
         nonceRepository.save(new UsedQrNonce(session, student, nonce));
-        return toRecordResponse(record);
+        AttendanceRecordResponse response = toRecordResponse(record);
+        sessionEventService.publishRecord(sessionId, response);
+        return response;
     }
 
     @Transactional(readOnly = true)
@@ -188,6 +194,12 @@ public class AttendanceService {
                 academicClass.getSection(), total, present, late, absent, percentage);
     }
 
+    @Transactional(readOnly = true)
+    public void verifySessionOwnership(UUID teacherUserId, UUID sessionId) {
+        Teacher teacher = getTeacher(teacherUserId);
+        getOwnedSession(teacher, sessionId);
+    }
+
     private Student getStudent(UUID studentUserId) {
         return studentRepository.findByUserId(studentUserId)
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Student profile not found"));
@@ -207,10 +219,12 @@ public class AttendanceService {
                     existing.correctTo(request.status());
                     return existing;
                 })
-                .orElseGet(() -> recordRepository.save(
+                .orElseGet(() -> recordRepository.saveAndFlush(
                         new AttendanceRecord(session, student, request.status(), AttendanceSource.MANUAL)));
         auditService.log(teacherUserId, "MANUAL_MARK", "ATTENDANCE_RECORD", record.getId(), "studentId=" + student.getId() + " status=" + request.status());
-        return toRecordResponse(record);
+        AttendanceRecordResponse response = toRecordResponse(record);
+        sessionEventService.publishRecord(sessionId, response);
+        return response;
     }
     @Transactional(readOnly = true)
     public List<RosterEntryResponse> getRoster(UUID teacherUserId, UUID classId) {
@@ -280,6 +294,8 @@ public class AttendanceService {
                 r.getStatus().name(), r.getSource().name(), r.getMarkedAt());
     }
 }
+
+
 
 
 
