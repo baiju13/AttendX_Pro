@@ -12,6 +12,16 @@ Manual attendance is slow and proxy attendance is common. AttendX Pro lets a tea
 - `android/` - Kotlin + Jetpack Compose app for students and teachers, with CameraX QR scanning and device binding
 - `docs/` - Architecture and design documents
 
+
+## Screenshots
+
+<p>
+  <img src="docs/screenshots/teacher-home.png" width="200" alt="Teacher home">
+  <img src="docs/screenshots/teacher-qr.png" width="200" alt="Live QR session">
+  <img src="docs/screenshots/teacher-history.png" width="200" alt="Session history">
+  <img src="docs/screenshots/teacher-edit.png" width="200" alt="Edit attendance">
+</p>
+
 ## Key design decisions
 
 - The backend is the source of truth. The client never decides whether attendance counts.
@@ -23,10 +33,12 @@ Manual attendance is slow and proxy attendance is common. AttendX Pro lets a tea
 
 ## Tech stack
 
+- Kotlin, Jetpack Compose, CameraX, Retrofit (Android app)
 - Java 21, Spring Boot 4, Spring Security, Spring Data JPA
 - PostgreSQL, Flyway
 - JWT access tokens (30 minutes) plus rotating refresh tokens (7 days)
 - JUnit 5 tests: unit tests for token services, integration tests for auth
+
 
 ## Backend setup
 
@@ -38,6 +50,26 @@ Create the database and application user:
 CREATE DATABASE attendx_pro;
 CREATE USER attendx_app WITH PASSWORD 'choose_a_password';
 GRANT ALL PRIVILEGES ON DATABASE attendx_pro TO attendx_app;
+```
+
+Set the required environment variables. `DB_PASSWORD` is the password chosen above. `JWT_SECRET` must be a Base64-encoded key of at least 32 bytes, used to sign access and QR tokens:
+
+```powershell
+$env:DB_PASSWORD = "choose_a_password"
+$env:JWT_SECRET = [Convert]::ToBase64String([System.Security.Cryptography.RandomNumberGenerator]::GetBytes(64))
+```
+
+Optional overrides: `DB_URL`, `DB_USERNAME`, and `PORT` (defaults: `jdbc:postgresql://localhost:5432/attendx_pro`, `attendx_app`, `8080`).
+
+Run the backend:
+
+```powershell
+cd backend
+.\mvnw.cmd spring-boot:run
+```
+
+Flyway creates the schema on first startup.
+
 
 ## Live demo
 
