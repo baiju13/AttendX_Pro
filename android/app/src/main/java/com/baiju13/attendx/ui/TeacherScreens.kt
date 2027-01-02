@@ -5,6 +5,8 @@ import android.annotation.SuppressLint
 import android.content.Context
 import android.content.pm.PackageManager
 import android.graphics.Bitmap
+import android.graphics.Paint
+import android.graphics.pdf.PdfDocument
 import android.location.LocationManager
 import android.os.Handler
 import android.os.Looper
@@ -117,6 +119,54 @@ fun TeacherHomeScreen(
     }
 
 
+    val pdfExportLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.CreateDocument("application/pdf")
+    ) { uri ->
+        if (uri != null) {
+            try {
+                val doc = PdfDocument()
+                val paint = Paint().apply { textSize = 11f }
+                val bold = Paint().apply { textSize = 11f; isFakeBoldText = true }
+                val titlePaint = Paint().apply { textSize = 16f; isFakeBoldText = true }
+                var pageNum = 1
+                var page = doc.startPage(PdfDocument.PageInfo.Builder(595, 842, pageNum).create())
+                var canvas = page.canvas
+                var y = 50f
+                fun header() {
+                    canvas.drawText("Attendance: ${teacher.rosterClass?.subjectCode ?: ""} ${teacher.rosterClass?.section ?: ""}", 40f, y, titlePaint); y += 30f
+                    canvas.drawText("Roll", 40f, y, bold)
+                    canvas.drawText("Student Name", 140f, y, bold)
+                    canvas.drawText("P", 370f, y, bold)
+                    canvas.drawText("L", 405f, y, bold)
+                    canvas.drawText("A", 440f, y, bold)
+                    canvas.drawText("%", 480f, y, bold)
+                    y += 8f
+                    canvas.drawLine(40f, y, 555f, y, paint); y += 18f
+                }
+                header()
+                teacher.roster.forEach { e ->
+                    if (y > 800f) {
+                        doc.finishPage(page); pageNum++
+                        page = doc.startPage(PdfDocument.PageInfo.Builder(595, 842, pageNum).create())
+                        canvas = page.canvas; y = 50f; header()
+                    }
+                    canvas.drawText(e.rollNumber ?: "-", 40f, y, paint)
+                    canvas.drawText(e.fullName.take(30), 140f, y, paint)
+                    canvas.drawText("${e.present}", 370f, y, paint)
+                    canvas.drawText("${e.late}", 405f, y, paint)
+                    canvas.drawText("${e.absent}", 440f, y, paint)
+                    canvas.drawText("${"%.1f".format(e.percentage)}", 480f, y, paint)
+                    y += 18f
+                }
+                doc.finishPage(page)
+                context.contentResolver.openOutputStream(uri)?.use { doc.writeTo(it) }
+                doc.close()
+                localError = "PDF exported"
+            } catch (e: Exception) {
+                localError = "Export failed: ${e.message}"
+            }
+        }
+    }
     fun requestStart(cls: ClassResponse) {
         val granted = ContextCompat.checkSelfPermission(context, Manifest.permission.ACCESS_FINE_LOCATION) == PackageManager.PERMISSION_GRANTED
         if (granted) beginStart(cls) else {
@@ -148,9 +198,14 @@ fun TeacherHomeScreen(
 
             dismissButton = {
                 if (teacher.roster.isNotEmpty()) {
-                    TextButton(onClick = {
-                        exportLauncher.launch("${teacher.rosterClass.subjectCode}_${teacher.rosterClass.section}_attendance.csv")
-                    }) { Text("Export CSV") }
+                    Row {
+                        TextButton(onClick = {
+                            exportLauncher.launch("${teacher.rosterClass.subjectCode}_${teacher.rosterClass.section}_attendance.csv")
+                        }) { Text("CSV") }
+                        TextButton(onClick = {
+                            pdfExportLauncher.launch("${teacher.rosterClass.subjectCode}_${teacher.rosterClass.section}_attendance.pdf")
+                        }) { Text("PDF") }
+                    }
                 }
             },
 
