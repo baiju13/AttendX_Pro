@@ -30,6 +30,9 @@ public class DeviceService {
     public DeviceResponse register(UUID userId, RegisterDeviceRequest request) {
         User user = userRepository.findById(userId)
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "User not found"));
+        if (user.getEmail().startsWith("demo.")) {
+            deviceRepository.findByUserId(userId).forEach(Device::deactivate);
+        }
         var active = deviceRepository.findByUserIdAndActiveTrue(userId);
         if (active.isPresent()) {
             if (active.get().getDeviceId().equals(request.deviceId())) {
