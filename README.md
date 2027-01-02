@@ -15,6 +15,17 @@ Manual attendance is slow and proxy attendance is common. AttendX Pro lets a tea
 - `docs/` - Architecture and design documents
 
 
+## Features
+
+- **Teacher**: create classes, start a live session with a rotating QR code, watch marks arrive in real time (Server-Sent Events, polling fallback), mark students manually, and edit attendance for past sessions
+- **Student**: scan the QR code with CameraX, attendance verified server-side against token, enrollment, GPS radius, and bound device
+- **Roster export**: download the class roster with attendance counts as CSV or PDF from the app
+- **Offline support**: classes and history cached in Room; offline marks sync automatically when connectivity returns, with a local notification on sync
+- **Admin**: user management, account activation, password reset, and audit log
+- **Auth**: JWT access tokens with rotating, revocable refresh tokens; passwords hashed with BCrypt
+- **Pagination**: student history and teacher sessions paginated on the server with Load more in the app
+- **CI/CD**: GitHub Actions runs backend tests against PostgreSQL, builds the Android app, and publishes a signed APK to GitHub Releases on every push
+
 ## Screenshots
 
 **Teacher**
@@ -84,6 +95,24 @@ cd backend
 ```
 
 Flyway creates the schema on first startup.
+
+
+## Android setup
+
+Requirements: Android Studio or JDK 21 with the Android SDK.
+
+Build variants point at different backends via `BuildConfig.BASE_URL`:
+
+- `debug` - `http://localhost:8080/` for local backend development
+- `staging` - the deployed Render backend, for testing without a local server
+- `release` - the deployed Render backend, signed; CI publishes this APK to GitHub Releases
+
+```powershell
+cd android
+.\gradlew.bat installStaging   # install on a connected device/emulator
+```
+
+To just try the app, download the latest APK from the [Releases](https://github.com/baiju13/AttendX_Pro/releases) page and log in with the demo accounts below.
 
 
 ## Live demo
