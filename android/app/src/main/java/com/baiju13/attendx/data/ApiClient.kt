@@ -24,7 +24,7 @@ object ApiClient {
     fun create(tokenStore: TokenStore): ApiService {
         return Retrofit.Builder()
             .baseUrl(BASE_URL)
-            .client(buildClient(tokenStore, 15))
+            .client(buildClient(tokenStore, 60))
             .addConverterFactory(GsonConverterFactory.create())
             .build()
             .create(ApiService::class.java)
@@ -108,7 +108,7 @@ object ApiClient {
             .addInterceptor(authInterceptor)
             .authenticator(authenticator)
             .addInterceptor(logging)
-            .connectTimeout(15, TimeUnit.SECONDS)
+            .connectTimeout(60, TimeUnit.SECONDS)
             .retryOnConnectionFailure(true)
             .readTimeout(readTimeoutSec, TimeUnit.SECONDS)
             .build()
