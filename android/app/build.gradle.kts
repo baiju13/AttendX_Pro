@@ -24,6 +24,11 @@ android {
         debug {
             buildConfigField("String", "BASE_URL", "\"http://localhost:8080/\"")
         }
+        create("staging") {
+            initWith(getByName("debug"))
+            buildConfigField("String", "BASE_URL", "\"https://attendx-backend-yuq3.onrender.com/\"")
+            matchingFallbacks += listOf("debug")
+        }
         release {
             buildConfigField("String", "BASE_URL", "\"https://attendx-backend-yuq3.onrender.com/\"")
             optimization {
@@ -75,5 +80,4 @@ dependencies {
     implementation("androidx.work:work-runtime-ktx:2.10.0")
 
 }
-
 

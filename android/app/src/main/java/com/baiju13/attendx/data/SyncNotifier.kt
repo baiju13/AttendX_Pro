@@ -11,7 +11,7 @@ import android.os.Build
 import com.baiju13.attendx.MainActivity
 
 object SyncNotifier {
-    private const val CHANNEL_ID = "sync_updates"
+    private const val CHANNEL_ID = "sync_updates_v2"
 
     fun notifySynced(context: Context, count: Int) {
         if (count <= 0) return
@@ -21,7 +21,7 @@ object SyncNotifier {
 
         val manager = context.getSystemService(NotificationManager::class.java)
         manager.createNotificationChannel(
-            NotificationChannel(CHANNEL_ID, "Sync updates", NotificationManager.IMPORTANCE_DEFAULT)
+            NotificationChannel(CHANNEL_ID, "Sync updates", NotificationManager.IMPORTANCE_HIGH)
         )
 
         val intent = PendingIntent.getActivity(

@@ -30,3 +30,5 @@ Thumbs.db
 *.log
 real-qr.png
 test-qr.png
+
+attendx.db
