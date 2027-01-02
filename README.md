@@ -90,8 +90,8 @@ Flyway creates the schema on first startup.
 
 Backend: https://attendx-backend-yuq3.onrender.com (free tier, first request may take ~50s to wake)
 
-- Teacher: teacher1@attendx.com / password123
-- Student: test1@attendx.com / password123 (binds to first device; admin reset needed to switch)
+- Teacher: demo.teacher@attendx.app / Demo@12345
+- Student: demo.student@attendx.app / Demo@12345 (binds to first device; admin reset needed to switch)
 
 Local dev accounts (localhost:8080, seeded in local DB, not the same as live demo):
 
