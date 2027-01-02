@@ -66,6 +66,11 @@ jobs:
         run: |
           ./gradlew assembleRelease
           cp app/build/outputs/apk/release/app-release.apk AttendXPro.apk
+      - name: Delete old latest release
+        if: github.event_name == 'push'
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: gh release delete latest --yes --cleanup-tag || true
       - name: Publish APK to GitHub Release
         if: github.event_name == 'push'
         uses: softprops/action-gh-release@v2
