@@ -43,7 +43,7 @@ android {
             buildConfigField("String", "BASE_URL", "\"https://attendx-backend-yuq3.onrender.com/\"")
             optimization {
                 enable = true
-                packageScope = setOf("androidx.**", "kotlin.**", "kotlinx.**")
+                packageScope = setOf("com.baiju13.**")
             }
         }
     }
