@@ -46,3 +46,25 @@ data class UserResponse(
     val role: String,
     val fullName: String?
 )
+
+data class CreateSubjectRequest(val code: String, val name: String)
+
+data class SubjectResponse(val id: String, val code: String, val name: String)
+
+data class CreateClassRequest(
+    val subjectId: String,
+    val teacherId: String,
+    val section: String,
+    val semester: Int
+)
+
+data class EnrollStudentRequest(val classId: String, val studentId: String)
+
+data class EnrollmentResponse(
+    val id: String,
+    val classId: String,
+    val subjectCode: String,
+    val section: String,
+    val studentName: String,
+    val rollNumber: String?
+)

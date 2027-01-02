@@ -11,6 +11,10 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.ui.platform.LocalContext
+import com.baiju13.attendx.data.ClassResponse
 
 @Composable
 fun AdminScreen(viewModel: AdminViewModel, onLogout: () -> Unit) {
@@ -19,6 +23,9 @@ fun AdminScreen(viewModel: AdminViewModel, onLogout: () -> Unit) {
     var query by remember { mutableStateOf("") }
     var roleFilter by remember { mutableStateOf("ALL") }
     var showCreate by remember { mutableStateOf(false) }
+    var showCreateSubject by remember { mutableStateOf(false) }
+    var showCreateClass by remember { mutableStateOf(false) }
+    var enrollFor by remember { mutableStateOf<ClassResponse?>(null) }
     var passwordFor by remember { mutableStateOf<AdminUser?>(null) }
     var confirmFor by remember { mutableStateOf<Pair<AdminUser, String>?>(null) }
 
@@ -40,7 +47,8 @@ fun AdminScreen(viewModel: AdminViewModel, onLogout: () -> Unit) {
 
         PrimaryTabRow(selectedTabIndex = tab) {
             Tab(selected = tab == 0, onClick = { tab = 0 }, text = { Text("Users") })
-            Tab(selected = tab == 1, onClick = { tab = 1 }, text = { Text("Audit log") })
+            Tab(selected = tab == 1, onClick = { tab = 1 }, text = { Text("Subjects") })
+            Tab(selected = tab == 2, onClick = { tab = 2 }, text = { Text("Audit log") })
         }
 
         state.message?.let {
@@ -90,6 +98,14 @@ fun AdminScreen(viewModel: AdminViewModel, onLogout: () -> Unit) {
                     item { Text("No users found.", Modifier.padding(16.dp)) }
                 }
             }
+        } else if (tab == 1) {
+            SubjectsTab(
+                state = state,
+                onAddSubject = { showCreateSubject = true },
+                onAddClass = { showCreateClass = true },
+                onEnroll = { enrollFor = it },
+                onImportCsv = { viewModel.importCsv(it) }
+            )
         } else {
             LazyColumn(
                 Modifier.fillMaxSize().padding(top = 8.dp),
@@ -123,6 +139,40 @@ fun AdminScreen(viewModel: AdminViewModel, onLogout: () -> Unit) {
             onCreate = { email, password, name, code ->
                 viewModel.createTeacher(email, password, name, code)
                 showCreate = false
+            }
+        )
+    }
+
+    if (showCreateSubject) {
+        CreateSubjectDialog(
+            creating = state.creating,
+            onDismiss = { showCreateSubject = false },
+            onCreate = { code, name ->
+                viewModel.createSubject(code, name)
+                showCreateSubject = false
+            }
+        )
+    }
+
+    if (showCreateClass) {
+        CreateClassDialog(
+            state = state,
+            onDismiss = { showCreateClass = false },
+            onCreate = { subjectId, teacherId, section, semester ->
+                viewModel.createClass(subjectId, teacherId, section, semester)
+                showCreateClass = false
+            }
+        )
+    }
+
+    enrollFor?.let { academicClass ->
+        EnrollDialog(
+            state = state,
+            academicClass = academicClass,
+            onDismiss = { enrollFor = null },
+            onEnroll = { studentId ->
+                viewModel.enroll(academicClass.id, studentId)
+                enrollFor = null
             }
         )
     }
@@ -276,3 +326,242 @@ private fun CreateTeacherDialog(
     )
 }
 
+
+@Composable
+private fun SubjectsTab(
+    state: AdminUiState,
+    onAddSubject: () -> Unit,
+    onAddClass: () -> Unit,
+    onEnroll: (ClassResponse) -> Unit,
+    onImportCsv: (String) -> Unit
+) {
+    val context = LocalContext.current
+    val picker = rememberLauncherForActivityResult(
+        ActivityResultContracts.OpenDocument()
+    ) { uri ->
+        if (uri != null) {
+            val text = try {
+                context.contentResolver.openInputStream(uri)
+                    ?.bufferedReader()?.readText().orEmpty()
+            } catch (e: Exception) { "" }
+            if (text.isNotBlank()) onImportCsv(text)
+        }
+    }
+
+    Column(Modifier.fillMaxSize().padding(top = 12.dp)) {
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Button(onClick = onAddSubject) { Text("+ Subject") }
+            Button(onClick = onAddClass, enabled = state.subjects.isNotEmpty()) {
+                Text("+ Class")
+            }
+            OutlinedButton(
+                onClick = { picker.launch(arrayOf("text/*", "*/*")) },
+                enabled = !state.importing
+            ) { Text(if (state.importing) "Importing..." else "Import CSV") }
+        }
+        Text(
+            "CSV: subjectCode,subjectName,teacherEmail,section,semester,studentEmail",
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.padding(top = 8.dp)
+        )
+        if (state.importing) {
+            LinearProgressIndicator(Modifier.fillMaxWidth().padding(top = 8.dp))
+        }
+
+        LazyColumn(
+            Modifier.fillMaxSize().padding(top = 12.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp)
+        ) {
+            item {
+                Text("Subjects (${state.subjects.size})", fontWeight = FontWeight.Bold)
+            }
+            items(state.subjects, key = { it.id }) { subject ->
+                Card(Modifier.fillMaxWidth()) {
+                    Column(Modifier.padding(12.dp)) {
+                        Text(subject.code, fontWeight = FontWeight.Bold)
+                        Text(subject.name, style = MaterialTheme.typography.bodyMedium)
+                    }
+                }
+            }
+            if (state.subjects.isEmpty() && !state.loading) {
+                item { Text("No subjects yet. + Subject ya CSV import karo.") }
+            }
+            item {
+                Text(
+                    "Classes (${state.classes.size})",
+                    fontWeight = FontWeight.Bold,
+                    modifier = Modifier.padding(top = 8.dp)
+                )
+            }
+            items(state.classes, key = { it.id }) { academicClass ->
+                Card(Modifier.fillMaxWidth()) {
+                    Row(
+                        Modifier.padding(12.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Column(Modifier.weight(1f)) {
+                            Text(
+                                "${academicClass.subjectCode} - ${academicClass.subjectName}",
+                                fontWeight = FontWeight.Bold
+                            )
+                            Text(
+                                "Section ${academicClass.section}  |  Sem ${academicClass.semester}  |  ${academicClass.teacherName}",
+                                style = MaterialTheme.typography.bodyMedium
+                            )
+                        }
+                        TextButton(onClick = { onEnroll(academicClass) }) {
+                            Text("Enroll")
+                        }
+                    }
+                }
+            }
+            if (state.classes.isEmpty() && !state.loading) {
+                item { Text("No classes yet.") }
+            }
+        }
+    }
+}
+
+@Composable
+private fun Selector(
+    label: String,
+    options: List<String>,
+    selectedIndex: Int,
+    onSelect: (Int) -> Unit
+) {
+    var open by remember { mutableStateOf(false) }
+    Box(Modifier.fillMaxWidth()) {
+        OutlinedButton(onClick = { open = true }, modifier = Modifier.fillMaxWidth()) {
+            Text("$label: ${options.getOrNull(selectedIndex) ?: "Select"}")
+        }
+        DropdownMenu(expanded = open, onDismissRequest = { open = false }) {
+            options.forEachIndexed { index, option ->
+                DropdownMenuItem(
+                    text = { Text(option) },
+                    onClick = { onSelect(index); open = false }
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun CreateSubjectDialog(
+    creating: Boolean,
+    onDismiss: () -> Unit,
+    onCreate: (String, String) -> Unit
+) {
+    var code by remember { mutableStateOf("") }
+    var name by remember { mutableStateOf("") }
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text("Create subject") },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                OutlinedTextField(code, { code = it }, label = { Text("Code (CS501)") },
+                    singleLine = true, modifier = Modifier.fillMaxWidth())
+                OutlinedTextField(name, { name = it }, label = { Text("Name") },
+                    singleLine = true, modifier = Modifier.fillMaxWidth())
+            }
+        },
+        confirmButton = {
+            Button(
+                enabled = code.isNotBlank() && name.isNotBlank() && !creating,
+                onClick = { onCreate(code, name) }
+            ) { Text("Create") }
+        },
+        dismissButton = { TextButton(onClick = onDismiss) { Text("Cancel") } }
+    )
+}
+
+@Composable
+private fun CreateClassDialog(
+    state: AdminUiState,
+    onDismiss: () -> Unit,
+    onCreate: (String, String, String, Int) -> Unit
+) {
+    val teachers = state.teachers.filter { it.active }
+    var subjectIndex by remember { mutableStateOf(0) }
+    var teacherIndex by remember { mutableStateOf(0) }
+    var section by remember { mutableStateOf("") }
+    var semester by remember { mutableStateOf("") }
+    val semesterInt = semester.toIntOrNull()
+    val valid = state.subjects.isNotEmpty() && teachers.isNotEmpty() &&
+        section.isNotBlank() && semesterInt != null && semesterInt in 1..12
+
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text("Create class") },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Selector(
+                    "Subject",
+                    state.subjects.map { "${it.code} - ${it.name}" },
+                    subjectIndex
+                ) { subjectIndex = it }
+                Selector(
+                    "Teacher",
+                    teachers.map { it.fullName },
+                    teacherIndex
+                ) { teacherIndex = it }
+                OutlinedTextField(section, { section = it },
+                    label = { Text("Section (A)") }, singleLine = true,
+                    modifier = Modifier.fillMaxWidth())
+                OutlinedTextField(semester, { semester = it.filter { c -> c.isDigit() } },
+                    label = { Text("Semester (1-12)") }, singleLine = true,
+                    modifier = Modifier.fillMaxWidth())
+            }
+        },
+        confirmButton = {
+            Button(
+                enabled = valid && !state.creating,
+                onClick = {
+                    onCreate(
+                        state.subjects[subjectIndex].id,
+                        teachers[teacherIndex].id,
+                        section,
+                        semesterInt ?: 1
+                    )
+                }
+            ) { Text("Create") }
+        },
+        dismissButton = { TextButton(onClick = onDismiss) { Text("Cancel") } }
+    )
+}
+
+@Composable
+private fun EnrollDialog(
+    state: AdminUiState,
+    academicClass: ClassResponse,
+    onDismiss: () -> Unit,
+    onEnroll: (String) -> Unit
+) {
+    val students = state.students.filter { it.active }
+    var studentIndex by remember { mutableStateOf(0) }
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text("Enroll student") },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text("${academicClass.subjectCode} Section ${academicClass.section}")
+                if (students.isEmpty()) Text("No active students.")
+                else Selector(
+                    "Student",
+                    students.map {
+                        listOf(it.fullName, it.rollNumber ?: "").filter { s -> s.isNotBlank() }
+                            .joinToString(" - ")
+                    },
+                    studentIndex
+                ) { studentIndex = it }
+            }
+        },
+        confirmButton = {
+            Button(
+                enabled = students.isNotEmpty() && !state.creating,
+                onClick = { onEnroll(students[studentIndex].id) }
+            ) { Text("Enroll") }
+        },
+        dismissButton = { TextButton(onClick = onDismiss) { Text("Cancel") } }
+    )
+}

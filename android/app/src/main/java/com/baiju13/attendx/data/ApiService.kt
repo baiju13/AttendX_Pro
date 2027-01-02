@@ -81,4 +81,18 @@ interface ApiService {
 
     @DELETE("api/admin/users/{userId}/devices")
     suspend fun adminResetDevices(@Path("userId") userId: String): Response<Unit>
+    @GET("api/admin/subjects")
+    suspend fun adminSubjects(): Response<List<SubjectResponse>>
+
+    @POST("api/admin/subjects")
+    suspend fun adminCreateSubject(@Body request: CreateSubjectRequest): Response<SubjectResponse>
+
+    @GET("api/admin/classes")
+    suspend fun adminClasses(): Response<List<ClassResponse>>
+
+    @POST("api/admin/classes")
+    suspend fun adminCreateClass(@Body request: CreateClassRequest): Response<ClassResponse>
+
+    @POST("api/admin/enrollments")
+    suspend fun adminEnroll(@Body request: EnrollStudentRequest): Response<EnrollmentResponse>
 }

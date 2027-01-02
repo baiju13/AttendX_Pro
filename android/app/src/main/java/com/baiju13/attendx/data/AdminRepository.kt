@@ -24,6 +24,18 @@ class AdminRepository(private val api: ApiService) {
     suspend fun resetDevices(userId: String): Result<Unit> =
         callUnit { api.adminResetDevices(userId) }
 
+    suspend fun subjects(): Result<List<SubjectResponse>> = call { api.adminSubjects() }
+
+    suspend fun createSubject(code: String, name: String): Result<SubjectResponse> =
+        call { api.adminCreateSubject(CreateSubjectRequest(code, name)) }
+
+    suspend fun classes(): Result<List<ClassResponse>> = call { api.adminClasses() }
+
+    suspend fun createClass(request: CreateClassRequest): Result<ClassResponse> =
+        call { api.adminCreateClass(request) }
+
+    suspend fun enroll(classId: String, studentId: String): Result<EnrollmentResponse> =
+        call { api.adminEnroll(EnrollStudentRequest(classId, studentId)) }
     private suspend fun <T> call(block: suspend () -> Response<T>): Result<T> {
         return try {
             val response = block()
