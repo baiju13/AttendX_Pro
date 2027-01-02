@@ -117,7 +117,7 @@ To just try the app, download the latest APK from the [Releases](https://github.
 
 ## Live demo
 
-Backend: https://attendx-backend-yuq3.onrender.com (free tier, first request may take ~50s to wake)
+Backend: https://attendx-backend-yuq3.onrender.com (free tier, kept warm by a 10-minute health-check ping)
 
 - Teacher: demo.teacher@attendx.app / Demo@12345
 - Student: demo.student@attendx.app / Demo@12345
