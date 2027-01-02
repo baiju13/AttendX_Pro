@@ -50,12 +50,12 @@ fun fetchLocation(context: Context, onResult: (Double, Double) -> Unit, onError:
         if (lat == null || lng == null) onError("No location yet. Set emulator location, wait, retry.")
         else onResult(lat, lng)
     }
-    listener = android.location.LocationListener { finish(it.latitude, it.longitude) }
+    listener = android.location.LocationListener { loc -> if (System.currentTimeMillis() - loc.time < 30000 && loc.hasAccuracy() && loc.accuracy <= 100f) finish(loc.latitude, loc.longitude) }
     try { manager.requestLocationUpdates(LocationManager.GPS_PROVIDER, 0L, 0f, listener, Looper.getMainLooper()) } catch (e: Exception) { }
     try { manager.requestLocationUpdates(LocationManager.NETWORK_PROVIDER, 0L, 0f, listener, Looper.getMainLooper()) } catch (e: Exception) { }
     Handler(Looper.getMainLooper()).postDelayed({
         val loc = try { manager.getLastKnownLocation(LocationManager.GPS_PROVIDER) } catch (e: Exception) { null }
-        finish(loc?.latitude, loc?.longitude)
+        if (loc != null && System.currentTimeMillis() - loc.time < 120000) finish(loc.latitude, loc.longitude) else finish(null, null)
     }, 8000)
 }
 
@@ -79,7 +79,7 @@ fun TeacherHomeScreen(
     onLoadMoreHistory: () -> Unit
 ) {
     val context = LocalContext.current
-    var radius by remember { mutableIntStateOf(100) }
+    var radius by remember { mutableIntStateOf(300) }
     var pendingClass by remember { mutableStateOf<ClassResponse?>(null) }
     var localError by remember { mutableStateOf<String?>(null) }
     var locating by remember { mutableStateOf(false) }
@@ -367,7 +367,7 @@ fun TeacherHomeScreen(
                 }
                 Text("Session radius", style = MaterialTheme.typography.bodySmall)
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    listOf(50, 100, 200).forEach { r ->
+                    listOf(100, 200, 300, 500).forEach { r ->
                         FilterChip(selected = radius == r, onClick = { radius = r }, label = { Text("$r m") })
                     }
                 }

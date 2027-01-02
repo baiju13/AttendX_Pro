@@ -31,7 +31,7 @@ android {
 
     buildTypes {
         debug {
-            buildConfigField("String", "BASE_URL", "\"http://localhost:8080/\"")
+            buildConfigField("String", "BASE_URL", "\"https://attendx-backend-yuq3.onrender.com/\"")
         }
         create("staging") {
             initWith(getByName("debug"))

@@ -11,6 +11,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
+import kotlinx.coroutines.delay
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.ui.platform.LocalContext
@@ -41,7 +42,7 @@ fun AdminScreen(viewModel: AdminViewModel, onLogout: () -> Unit) {
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
             Text("Admin", style = MaterialTheme.typography.headlineMedium,
                 fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
-            TextButton(onClick = { viewModel.load() }) { Text("Refresh") }
+            TextButton(onClick = { viewModel.clearMessage(); viewModel.load() }) { Text("Refresh") }
             TextButton(onClick = onLogout) { Text("Logout") }
         }
 
@@ -52,6 +53,10 @@ fun AdminScreen(viewModel: AdminViewModel, onLogout: () -> Unit) {
         }
 
         state.message?.let {
+            LaunchedEffect(it) {
+                delay(4000)
+                viewModel.clearMessage()
+            }
             Text(it, color = Color(0xFF2E7D32), modifier = Modifier.padding(top = 8.dp))
         }
         state.error?.let {

@@ -70,6 +70,7 @@ fun MarkAttendanceDialog(
         val manager = context.getSystemService(Context.LOCATION_SERVICE) as LocationManager
         var done = false
         lateinit var listener: LocationListener
+        var best: Location? = null
         fun finish(location: Location?) {
             if (done) return
             done = true
@@ -84,7 +85,7 @@ fun MarkAttendanceDialog(
                 onMark(tokenValue, location.latitude, location.longitude, deviceId(context))
             }
         }
-        listener = LocationListener { location -> finish(location) }
+        listener = LocationListener { location -> if (System.currentTimeMillis() - location.time < 30000) { if (best == null || (location.hasAccuracy() && (!best!!.hasAccuracy() || location.accuracy < best!!.accuracy))) best = location; if (location.hasAccuracy() && location.accuracy <= 50f) finish(location) } }
         try {
             manager.requestLocationUpdates(
                 LocationManager.GPS_PROVIDER, 0L, 0f, listener, Looper.getMainLooper()
@@ -99,7 +100,7 @@ fun MarkAttendanceDialog(
             val fallback = try {
                 manager.getLastKnownLocation(LocationManager.GPS_PROVIDER)
             } catch (e: Exception) { null }
-            finish(fallback)
+            finish(best ?: fallback?.takeIf { System.currentTimeMillis() - it.time < 120000 })
         }, 8000)
     }
 
